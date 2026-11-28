@@ -57,6 +57,33 @@ java {
 
 
 
+// Retired implementations reference APIs that are no longer part of the active model.
+// Tool source sets already exclude these trees; the standard build must do so too.
+// See docs/MultiplicityResolutionBaseline.md for the evidence and retained coverage.
+def legacySourceExcludes = [
+    'ca/uwaterloo/watform/cli-no-longer-used/**',
+    'ca/uwaterloo/watform/predabstraction/**',
+    'ca/uwaterloo/watform/dashtotla/**'
+]
+
+// Tests for removed Parser/visitor/table/Solution APIs. Keep current model tests enabled.
+def legacyTestExcludes = [
+    'ca/uwaterloo/watform/alloyast/AlloyFileTest.java',
+    'ca/uwaterloo/watform/alloyast/PosTest.java',
+    'ca/uwaterloo/watform/alloyinterface/SolutionTest.java',
+    'ca/uwaterloo/watform/alloymodel/AlloyModelTableTest.java',
+    'ca/uwaterloo/watform/alloymodel/AlloyModelTest.java',
+    'ca/uwaterloo/watform/alloymodel/alloytype/AlloyTypRelTest.java',
+    'ca/uwaterloo/watform/dashast/DashFileTest.java',
+    'ca/uwaterloo/watform/dashmodel/DashModelTests.java',
+    'ca/uwaterloo/watform/dashmodel/ResolveTest.java',
+    'ca/uwaterloo/watform/exprVis/RebuildExprVis.java',
+    'ca/uwaterloo/watform/exprVis/RebuildExprVisTest.java',
+    'ca/uwaterloo/watform/parsevis/ParseVisTest.java',
+    'ca/uwaterloo/watform/printcontext/PCtxTestAls.java',
+    'ca/uwaterloo/watform/reporter/ReporterTest.java'
+]
+
 def tools = [
     dpalloy: [
         mainClass: "ca.uwaterloo.watform.dpalloycli.DpAlloyCli",
@@ -122,6 +149,18 @@ def tools = [
 
 
 sourceSets {
+    main {
+        java {
+            exclude legacySourceExcludes
+        }
+    }
+
+    test {
+        java {
+            exclude legacyTestExcludes
+        }
+    }
+
     tools.each { name, tool ->
         "$name" {
             java {

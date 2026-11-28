@@ -52,6 +52,16 @@ public class PredFunData {
   public AlloyExpr body;
   public Boolean isResolved = false;
 
+  protected PredFunData(PredFunData other) {
+    this.pos = other.pos;
+    for (ArgInfo argument : other.argInfoList) {
+      this.argInfoList.add(new ArgInfo(argument.decl, argument.arity));
+    }
+    this.resultInfo = other.resultInfo.map(result -> new ResultInfo(result.expr, result.arity));
+    this.body = other.body;
+    this.isResolved = other.isResolved;
+  }
+
   private PredFunData(
       Pos p, List<AlloyDecl> argsDeclList, Optional<AlloyExpr> optionalResultExpr, AlloyExpr body) {
 

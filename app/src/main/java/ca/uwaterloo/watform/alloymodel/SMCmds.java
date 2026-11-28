@@ -85,7 +85,7 @@ public class SMCmds extends SMConstraints {
   protected SMCmds(SMCmds other) {
     super(other);
     this.assertTable = new HashMap<>(other.assertTable);
-    this.cmdTable = new LinkedHashMap<>(other.cmdTable);
+    other.cmdTable.forEach((name, data) -> this.cmdTable.put(name, new CmdData(data)));
     this.modelScopes = new HashMap<>(other.modelScopes);
     this.orderedSigs = new ArrayList<>(other.orderedSigs);
   }

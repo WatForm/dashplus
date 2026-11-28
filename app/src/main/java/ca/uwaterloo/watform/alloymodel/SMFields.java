@@ -27,7 +27,7 @@ public class SMFields extends SMImports {
 
   protected SMFields(SMFields other) {
     super(other);
-    this.fieldTable = new HashMap<>(other.fieldTable);
+    other.fieldTable.forEach((name, data) -> this.fieldTable.put(name, new FieldData(data)));
   }
 
   protected void createField(

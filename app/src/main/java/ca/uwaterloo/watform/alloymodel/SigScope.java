@@ -5,8 +5,8 @@ import java.util.*;
 public class SigScope {
 
   // optional b/c imports set exactly without a value
-  Optional<Integer> value;
-  Optional<Boolean> isExact;
+  final Optional<Integer> value;
+  final Optional<Boolean> isExact;
 
   private SigScope(int value, boolean isExact) {
     this.value = Optional.of(value);

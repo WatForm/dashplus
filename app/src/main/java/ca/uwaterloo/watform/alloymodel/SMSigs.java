@@ -32,14 +32,15 @@ public class SMSigs extends SMBase {
   protected SMSigs() {}
 
   protected SMSigs(SMSigs other) {
-    this.sigTable = new HashMap<>(other.sigTable);
+    super(other);
+    other.sigTable.forEach((name, sig) -> this.sigTable.put(name, new SigData(sig)));
     // two builtins
     // KENG: I'm not sure how these work for
     // the parent-child sig relationships
     // we might have to change some functions
     // about top-level sigs
-    this.sigTable.put(thisQname(AlloyStrings.UNIV), new SigData());
-    this.sigTable.put(thisQname(AlloyStrings.NONE), new SigData());
+    this.sigTable.putIfAbsent(thisQname(AlloyStrings.UNIV), new SigData());
+    this.sigTable.putIfAbsent(thisQname(AlloyStrings.NONE), new SigData());
   }
 
   // no other function should do a 'put' into the sigTable
@@ -110,11 +111,11 @@ public class SMSigs extends SMBase {
   }
 
   private void setChildren() {
-    // set child attributes for sigs in sigNames
-    // when adding a few sigs, they might add children
-    // to a previously existing sig or sigs in sigNames
-    // but nothing in previously existing sigs can have
-    // children in this list of sigNames
+    // Child links are derived from the current parent links on every resolution pass.
+    for (SigData sig : this.sigTable.values()) {
+      sig.inChildren.clear();
+      sig.extendsChildren.clear();
+    }
     for (Qname sigQname : this.allSigQnames()) {
       for (Qname inParent : sigTable.get(sigQname).inParents) {
         sigTable.get(inParent).inChildren.add(sigQname);
