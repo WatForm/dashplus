@@ -344,25 +344,52 @@ public class SMResolve extends SMCmds {
     @Override
     public ResolveInfo visit(AlloyCmpExpr binExpr) {
       ResolveInfo leftResult = this.visit(binExpr.left);
+      if (binExpr.comp == AlloyCmpExpr.Comp.IN) return resolveSubset(binExpr, leftResult);
       ResolveInfo rightResult = this.visit(binExpr.right);
 
       // throws an error
       noArgArities(leftResult, rightResult);
       AlloyExpr resultExpr = binExpr.rebuild(leftResult.exp, rightResult.exp);
-      if (binExpr.comp.equals(AlloyCmpExpr.Comp.IN)) {
-        // subset
-        equalArities(leftResult, rightResult);
-        return new ResolveInfo(ONE_ARITY, resultExpr); // Boolean
-      } else {
-        // must be numbers
-        if (!leftResult.arity.equals(ONE_ARITY)) {
-          System.out.println("resolving in: " + binExpr.toString());
-          System.out.println("arity of left is: " + leftResult.arity.toString());
-          throw AlloyModelError.mustBeUnary(binExpr.left.pos, binExpr.left.toString());
-        } else if (!rightResult.arity.equals(ONE_ARITY))
-          throw AlloyModelError.mustBeUnary(binExpr.right.pos, binExpr.right.toString());
-        else return new ResolveInfo(ONE_ARITY, resultExpr); // Boolean
+      // must be numbers
+      if (!leftResult.arity.equals(ONE_ARITY)) {
+        System.out.println("resolving in: " + binExpr.toString());
+        System.out.println("arity of left is: " + leftResult.arity.toString());
+        throw AlloyModelError.mustBeUnary(binExpr.left.pos, binExpr.left.toString());
+      } else if (!rightResult.arity.equals(ONE_ARITY))
+        throw AlloyModelError.mustBeUnary(binExpr.right.pos, binExpr.right.toString());
+      else return new ResolveInfo(ONE_ARITY, resultExpr); // Boolean
+    }
+
+    private ResolveInfo resolveSubset(AlloyCmpExpr comparison, ResolveInfo left) {
+      // A single leading multiplicity wrapper (through parentheses) is a bound annotation here.
+      // Resolve the underlying relation, whose arity may be greater than one.
+      AlloyExpr bound = comparison.right;
+      AlloyQtExpr multiplicity = null;
+      while (true) {
+        if (bound instanceof AlloyParenExpr paren) {
+          bound = paren.sub;
+        } else if (bound instanceof AlloyQtExpr qt && AlloyQtEnum.MUL.contains(qt.qt)) {
+          if (multiplicity != null)
+            throw AlloyModelError.multipleSubsetMultiplicities(qt.pos, comparison.right.toString());
+          multiplicity = qt;
+          bound = qt.sub;
+        } else break;
       }
+      if (multiplicity == null) bound = comparison.right;
+      ResolveInfo right = this.visit(bound);
+      noArgArities(left, right);
+      equalArities(left, right);
+      if (multiplicity == null)
+        return new ResolveInfo(ONE_ARITY, comparison.rebuild(left.exp, right.exp));
+
+      AlloyExpr result =
+          new AlloyCmpExpr(comparison.pos, left.exp, false, comparison.comp, right.exp);
+      // Membership comes first; existing three-valued conjunction handles cardinality next.
+      if (multiplicity.qt != AlloyQtEnum.SET)
+        result = new AlloyAndExpr(comparison.pos, result, multiplicity.rebuild(left.exp));
+      // 'not in' negates subset membership and the cardinality condition together.
+      if (comparison.neg) result = new AlloyNegExpr(comparison.pos, result);
+      return new ResolveInfo(ONE_ARITY, result);
     }
 
     @Override

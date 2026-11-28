@@ -23,6 +23,11 @@ public final class AlloyModelError extends UserOrImplError {
     return new AlloyModelError(p, "Unknown arity: " + s);
   }
 
+  public static AlloyModelError multipleSubsetMultiplicities(Pos pos, String bound) {
+    return new AlloyModelError(
+        pos, "A subset bound may have only one leading multiplicity: " + bound);
+  }
+
   public static AlloyModelError wrongNumberArgs(Pos p, String s, Integer i, Integer j) {
     return new AlloyModelError(
         p,
