@@ -190,16 +190,17 @@ class EvaluatorUnaryMultiplicityTest {
     assertFormula(TRUE, "0 in " + bound);
     assertFormula(FALSE, "none in " + bound);
 
-    // An endpoint annotation is not a second leading wrapper. Its lowering is stage 4 work.
+    // An endpoint annotation is not a second leading wrapper.
     AlloyModel model = model("fact { (0 -> 1) in (one ((0 -> one 1))) }");
     assertDoesNotThrow(model::resolve);
+    assertEquals(TRUE, model.allConstraints().getFirst().accept(evaluator(model)));
     var arrows =
         new CollectExprVis<AlloyExpr>(
             e ->
-                e instanceof AlloyArrowExpr arrow && arrow.mul2.orElse(null) == AlloyQtEnum.ONE
+                e instanceof AlloyArrowExpr arrow && arrow.mul2.orElse(null) != AlloyQtEnum.SET
                     ? Set.of(e)
                     : Set.of());
-    assertEquals(1, arrows.visit(model.allConstraints().getFirst()).size());
+    assertEquals(0, arrows.visit(model.allConstraints().getFirst()).size());
   }
 
   private static List<AlloyExpr> expressions(AlloyModel model) {

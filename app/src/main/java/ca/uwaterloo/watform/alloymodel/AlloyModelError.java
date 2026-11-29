@@ -28,6 +28,14 @@ public final class AlloyModelError extends UserOrImplError {
         pos, "A subset bound may have only one leading multiplicity: " + bound);
   }
 
+  public static AlloyModelError binaryArrowOperandsRequired(Pos pos, String bound) {
+    return new AlloyModelError(
+        pos,
+        "Arrow subset multiplicity currently requires unary arrow operands; nested and tuple"
+            + " operands are unsupported: "
+            + bound);
+  }
+
   public static AlloyModelError wrongNumberArgs(Pos p, String s, Integer i, Integer j) {
     return new AlloyModelError(
         p,

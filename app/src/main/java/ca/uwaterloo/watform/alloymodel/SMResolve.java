@@ -308,6 +308,10 @@ public class SMResolve extends SMCmds {
 
     @Override
     public ResolveInfo visit(AlloyArrowExpr binExpr) {
+      return resolveArrow(binExpr, false);
+    }
+
+    private ResolveInfo resolveArrow(AlloyArrowExpr binExpr, boolean requireUnaryOperands) {
       // this is the only binExpr that needs default multiplicities added
       // if there is no mul provided, default is SET regardless of arity of args
 
@@ -316,6 +320,13 @@ public class SMResolve extends SMCmds {
 
       // throws an error
       noArgArities(leftResult, rightResult);
+
+      if (requireUnaryOperands
+          && (!leftResult.arity.equals(ONE_ARITY)
+              || !rightResult.arity.equals(ONE_ARITY)
+              || BinaryArrowMultiplicity.unparenthesize(binExpr.left) instanceof AlloyQtExpr
+              || BinaryArrowMultiplicity.unparenthesize(binExpr.right) instanceof AlloyQtExpr))
+        throw AlloyModelError.binaryArrowOperandsRequired(binExpr.pos, binExpr.toString());
 
       Optional<AlloyQtEnum> mul1 = ((AlloyArrowExpr) binExpr).mul1;
       if (mul1.isEmpty()) {
@@ -376,16 +387,27 @@ public class SMResolve extends SMCmds {
         } else break;
       }
       if (multiplicity == null) bound = comparison.right;
-      ResolveInfo right = this.visit(bound);
+      boolean constrainedArrow = BinaryArrowMultiplicity.constrained(bound);
+      ResolveInfo right =
+          constrainedArrow
+              ? resolveArrow((AlloyArrowExpr) BinaryArrowMultiplicity.unparenthesize(bound), true)
+              : this.visit(bound);
       noArgArities(left, right);
       equalArities(left, right);
-      if (multiplicity == null)
+      if (multiplicity == null && !constrainedArrow)
         return new ResolveInfo(ONE_ARITY, comparison.rebuild(left.exp, right.exp));
 
-      AlloyExpr result =
+      AlloyCmpExpr membership =
           new AlloyCmpExpr(comparison.pos, left.exp, false, comparison.comp, right.exp);
+      AlloyExpr result = membership;
+      if (constrainedArrow) {
+        AlloyArrowExpr arrow = (AlloyArrowExpr) right.exp;
+        Set<String> enclosingNames = new HashSet<>();
+        localArities.forEach(entry -> enclosingNames.add(entry.getKey().name));
+        result = BinaryArrowMultiplicity.lower(membership, arrow, enclosingNames);
+      }
       // Membership comes first; existing three-valued conjunction handles cardinality next.
-      if (multiplicity.qt != AlloyQtEnum.SET)
+      if (multiplicity != null && multiplicity.qt != AlloyQtEnum.SET)
         result = new AlloyAndExpr(comparison.pos, result, multiplicity.rebuild(left.exp));
       // 'not in' negates subset membership and the cardinality condition together.
       if (comparison.neg) result = new AlloyNegExpr(comparison.pos, result);
