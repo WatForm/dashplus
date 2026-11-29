@@ -3,6 +3,7 @@ package ca.uwaterloo.watform.evaluation;
 import static ca.uwaterloo.watform.evaluation.ThreeVal.*;
 import static ca.uwaterloo.watform.parser.AlloyParser.alloyParseFromCharStream;
 import static ca.uwaterloo.watform.parser.AlloyParser.parseExpr;
+import static ca.uwaterloo.watform.utils.GeneralUtil.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import ca.uwaterloo.watform.alloyast.AlloyQtEnum;
@@ -18,7 +19,6 @@ import ca.uwaterloo.watform.alloyinterface.Instance;
 import ca.uwaterloo.watform.alloymodel.AlloyModel;
 import ca.uwaterloo.watform.alloymodel.AlloyModelError;
 import ca.uwaterloo.watform.alloymodel.Qname;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.antlr.v4.runtime.CharStreams;
@@ -204,8 +204,8 @@ class EvaluatorUnaryMultiplicityTest {
   }
 
   private static List<AlloyExpr> expressions(AlloyModel model) {
-    List<AlloyExpr> expressions = new ArrayList<>(model.allConstraints());
-    expressions.add(model.predFunBody(Qname.thisQname("p")));
+    List<AlloyExpr> expressions =
+        newListWithOneMore(model.allConstraints(), model.predFunBody(Qname.thisQname("p")));
     for (int i = 0; i < model.getNumCmds(); i++) expressions.add(model.getCmdFormula(i));
     return expressions;
   }

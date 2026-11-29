@@ -31,11 +31,7 @@ public class SMPredFuns extends SMFields {
   protected SMPredFuns(SMPredFuns other) {
     super(other);
     other.predFunTable.forEach(
-        (name, definitions) -> {
-          List<PredFunData> copies = new ArrayList<>();
-          for (PredFunData definition : definitions) copies.add(new PredFunData(definition));
-          this.predFunTable.put(name, copies);
-        });
+        (name, definitions) -> this.predFunTable.put(name, mapBy(definitions, PredFunData::new)));
   }
 
   public void createPred(Pos p, Qname predName, List<AlloyDecl> argDeclList, AlloyExpr body) {

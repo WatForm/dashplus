@@ -3,6 +3,7 @@ package ca.uwaterloo.watform.evaluation;
 import static ca.uwaterloo.watform.evaluation.ThreeVal.*;
 import static ca.uwaterloo.watform.parser.AlloyParser.alloyParseFromCharStream;
 import static ca.uwaterloo.watform.parser.AlloyParser.parseExpr;
+import static ca.uwaterloo.watform.utils.GeneralUtil.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import antlr.generated.DashLexer;
@@ -21,32 +22,31 @@ import edu.mit.csail.sdg.alloy4.A4Reporter;
 import edu.mit.csail.sdg.parser.CompUtil;
 import edu.mit.csail.sdg.translator.A4Options;
 import edu.mit.csail.sdg.translator.TranslateAlloyToKodkod;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import org.antlr.v4.runtime.CharStreams;
 import org.junit.jupiter.api.Test;
 
 class EvaluatorBinaryArrowMultiplicityTest {
-  private static AlloyModel model(String source) {
+  static AlloyModel model(String source) {
     return new AlloyModel(
         alloyParseFromCharStream(CharStreams.fromString(source), "binary-arrow.als"));
   }
 
-  private static FormulaEvaluator evaluator(AlloyModel model) {
+  static FormulaEvaluator evaluator(AlloyModel model) {
     String xml =
         "<alloy><instance bitwidth=\"4\" maxseq=\"4\"><sig label=\"univ\" ID=\"0\""
             + " builtin=\"yes\"/></instance></alloy>";
     return new FormulaEvaluator(new EvaluationTable(new Instance(xml), model), false);
   }
 
-  private static AlloyModel resolved(String expression) {
+  static AlloyModel resolved(String expression) {
     AlloyModel model = model("fact { " + expression + " }");
     model.resolve();
     return model;
   }
 
-  private static void assertFormula(ThreeVal expected, String expression) {
+  static void assertFormula(ThreeVal expected, String expression) {
     AlloyModel model = resolved(expression);
     assertEquals(expected, model.allConstraints().getFirst().accept(evaluator(model)), expression);
   }
@@ -201,24 +201,24 @@ class EvaluatorBinaryArrowMultiplicityTest {
   }
 
   @Test
-  void nestedAndTupleOperandMultiplicityChecksRemainExplicitlyUnsupported() {
+  void zeroColumnAndUnaryWrapperOperandsRemainExplicitlyUnsupported() {
     for (String expression :
         List.of(
-            "(0 -> 1 -> 2) in 0 -> (1 -> one 2)",
-            "(0 -> 1 -> 2) in (0 -> 1) -> one 2",
-            "(0 -> 1 -> 2) in 0 one -> (1 -> 2)",
             "(0 -> 1) in (0 -> 1) one -> (2 . 3)",
-            "(0 -> 1) in (2 . 3) -> one (0 -> 1)")) {
+            "(0 -> 1) in (2 . 3) -> one (0 -> 1)",
+            "(0 -> 1 -> 2) in ((2 . 3) -> (0 -> 1)) -> one 2",
+            "(0 -> 1) in (one 0) -> one 1",
+            "(0 -> 1 -> 2) in ((one 0) -> 1) -> one 2")) {
       AlloyModel model = model("fact { " + expression + " }");
       var error = assertThrows(AlloyModelError.class, model::resolve);
-      assertTrue(error.getMessage().contains("unary arrow operands"));
+      assertTrue(error.getMessage().contains("positive arity"));
     }
     assertFormula(TRUE, "(0 -> 1 -> 2) in 0 -> 1 -> 2");
   }
 
   private static List<AlloyExpr> expressions(AlloyModel model) {
-    List<AlloyExpr> expressions = new ArrayList<>(model.allConstraints());
-    expressions.add(model.predFunBody(Qname.thisQname("p")));
+    List<AlloyExpr> expressions =
+        newListWithOneMore(model.allConstraints(), model.predFunBody(Qname.thisQname("p")));
     for (int i = 0; i < model.getNumCmds(); i++) expressions.add(model.getCmdFormula(i));
     return expressions;
   }
