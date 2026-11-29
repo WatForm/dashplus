@@ -71,6 +71,15 @@ public class SMResolve extends SMCmds {
     }
   }
 
+  /**
+   * Derive the arrow checks for a candidate drawn from this resolved declaration's domain.
+   * Binding cardinality is carried by decl.mul. Evaluate the result in the lexical environment
+   * of the bound with the candidate available. Compatible model copies can use the same tree.
+   */
+  public Optional<AlloyExpr> candidateRestriction(AlloyDecl decl, AlloyExpr candidate) {
+    return ArrowMultiplicity.restriction(candidate, decl.expr, Set.of());
+  }
+
   // 3) definitions of resolve1 and resolve2 -----------------------------------
 
   // this state is only used for calculation of resolve1 and resolve2
@@ -981,7 +990,7 @@ public class SMResolve extends SMCmds {
                       + ", which is greater than 1: "
                       + ds.toString()));
         }
-        // Make the binding multiplicity explicit without lowering arrow constraints yet.
+        // Make the binding multiplicity explicit and retain the annotated bound.
         AlloyDecl resolvedDecl = ds.rebuild(dResult.exp);
         if (ds.mul.isEmpty() && !isSeq(dResult.exp)) {
           AlloyQtEnum defaultMul =

@@ -23,13 +23,21 @@ final class ArrowMultiplicity {
 
   /** Lower an unnegated comparison; the caller handles whole-formula negation. */
   static AlloyExpr lower(AlloyCmpExpr comparison, Set<String> enclosingNames) {
-    Set<String> names = new HashSet<>(enclosingNames);
-    names.addAll(new CollectExprVis<String>(ArrowMultiplicity::namesAt).visit(comparison));
-    List<AlloyExpr> clauses =
-        conditions(comparison.left, comparison.right, List.of(), List.of(), names);
-    if (clauses.isEmpty()) return comparison;
+    var restriction = restriction(comparison.left, comparison.right, enclosingNames);
+    if (restriction.isEmpty()) return comparison;
     AlloyExpr membership = comparison.rebuild(comparison.left, strip(comparison.right));
-    return new AlloyAndExpr(comparison.pos, membership, new AlloyBlock(clauses));
+    return new AlloyAndExpr(comparison.pos, membership, restriction.get());
+  }
+
+  static Optional<AlloyExpr> restriction(
+      AlloyExpr candidate, AlloyExpr bound, Set<String> enclosingNames) {
+    if (!(unparenthesize(bound) instanceof AlloyArrowExpr)) return Optional.empty();
+    Set<String> names = new HashSet<>(enclosingNames);
+    var collector = new CollectExprVis<String>(ArrowMultiplicity::namesAt);
+    names.addAll(collector.visit(bound));
+    names.addAll(collector.visit(candidate));
+    List<AlloyExpr> clauses = conditions(candidate, bound, List.of(), List.of(), names);
+    return clauses.isEmpty() ? Optional.empty() : Optional.of(new AlloyBlock(clauses));
   }
 
   private static AlloyExpr strip(AlloyExpr bound) {
