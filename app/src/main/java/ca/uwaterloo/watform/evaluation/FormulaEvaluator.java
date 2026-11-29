@@ -3,6 +3,7 @@ package ca.uwaterloo.watform.evaluation;
 import static ca.uwaterloo.watform.evaluation.ThreeVal.*;
 
 import ca.uwaterloo.watform.alloyast.AlloyQtEnum;
+import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
 import ca.uwaterloo.watform.alloyast.expr.binary.*;
 import ca.uwaterloo.watform.alloyast.expr.misc.*;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyQuantificationExpr.Quant;
@@ -13,6 +14,7 @@ import ca.uwaterloo.watform.alloymodel.Qname;
 import ca.uwaterloo.watform.utils.*;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
   private final EvaluationTable evaluationTable;
@@ -82,13 +84,16 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
   public ThreeVal visit(AlloyLetExpr letExpr) {
     logger.enter("LetExpr " + letExpr);
     evaluationTable.addStackFrame();
-    for (var asn : letExpr.asns) {
-      evaluationTable.addRelation(qnameOf(asn.qname), asn.expr.accept(setEvaluator));
+    try {
+      for (var asn : letExpr.asns) {
+        evaluationTable.addRelation(qnameOf(asn.qname), asn.expr.accept(setEvaluator));
+      }
+      var result = letExpr.body.accept(this);
+      logger.exit("LetExpr " + result);
+      return result;
+    } finally {
+      evaluationTable.popStackFrame();
     }
-    var result = letExpr.body.accept(this);
-    evaluationTable.popStackFrame();
-    logger.exit("LetExpr " + result);
-    return result;
   }
 
   public ThreeVal visit(AlloyQuantificationExpr quantificationExpr) {
@@ -98,7 +103,7 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
     }
     SetEvaluator.validateDeclarations(quantificationExpr.decls);
     var accumulator = new QuantifierAccumulator(quantificationExpr.quant);
-    countQuant(quantificationExpr, 0, 0, List.of(), null, false, accumulator);
+    countQuant(quantificationExpr, 0, false, accumulator);
     ThreeVal result = accumulator.result();
     logger.exit("QuantificationExpr " + result);
     return result;
@@ -156,9 +161,6 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
   private void countQuant(
       AlloyQuantificationExpr expr,
       int declIndex,
-      int nameIndex,
-      List<TupleSet> pickedInDecl,
-      QuantifierBindings bindings,
       boolean assignmentContainsOverflow,
       QuantifierAccumulator accumulator) {
     if (declIndex == expr.decls.size()) {
@@ -167,34 +169,63 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
     }
 
     AlloyDecl declaration = expr.decls.get(declIndex);
-    if (nameIndex == 0) {
-      bindings = QuantifierBindings.of(declaration, declaration.expr.accept(setEvaluator));
-      if (bindings.uncertain()) accumulator.uncertain = true;
-    }
-    Qname name = qnameOf(declaration.qnames.get(nameIndex));
-    for (TupleSet binding : bindings.values()) {
-      ThreeVal disjointness = QuantifierBindings.disjointnessOf(declaration, pickedInDecl, binding);
-      if (disjointness == FALSE) continue;
-      if (disjointness == UNKNOWN) {
-        accumulator.uncertain = true;
-        continue;
-      }
+    var bindings = QuantifierBindings.of(declaration, declaration.expr.accept(setEvaluator));
+    if (bindings.uncertain()) accumulator.uncertain = true;
+    // The temporary candidate must leave every outer binding visible to the bound.
+    int suffix = 0;
+    AlloyQnameExpr candidate;
+    do {
+      candidate = new AlloyQnameExpr(declaration.pos, "<sm:candidate:" + suffix++ + ">");
+    } while (evaluationTable.get(qnameOf(candidate)).isPresent());
+    var restriction = evaluationTable.candidateRestriction(declaration, candidate);
+    selectBindings(
+        expr, declIndex, bindings, new ArrayList<>(), qnameOf(candidate), restriction,
+        assignmentContainsOverflow, accumulator);
+  }
 
+  private void selectBindings(
+      AlloyQuantificationExpr expr,
+      int declIndex,
+      QuantifierBindings bindings,
+      List<TupleSet> picked,
+      Qname candidate,
+      Optional<AlloyExpr> restriction,
+      boolean assignmentContainsOverflow,
+      QuantifierAccumulator accumulator) {
+    AlloyDecl declaration = expr.decls.get(declIndex);
+    if (picked.size() == declaration.qnames.size()) {
       evaluationTable.addStackFrame();
-      evaluationTable.addRelation(name, binding);
       try {
-        boolean containsOverflow = assignmentContainsOverflow || binding.containsOverflow();
-        if (nameIndex == declaration.qnames.size() - 1) {
-          countQuant(expr, declIndex + 1, 0, List.of(), null, containsOverflow, accumulator);
-        } else {
-          List<TupleSet> nextPicked = new ArrayList<>(pickedInDecl);
-          nextPicked.add(binding);
-          countQuant(
-              expr, declIndex, nameIndex + 1, nextPicked, bindings, containsOverflow, accumulator);
+        for (int i = 0; i < picked.size(); i++) {
+          evaluationTable.addRelation(qnameOf(declaration.qnames.get(i)), picked.get(i));
         }
+        countQuant(expr, declIndex + 1, assignmentContainsOverflow, accumulator);
       } finally {
         evaluationTable.popStackFrame();
       }
+      return;
+    }
+
+    for (TupleSet binding : bindings.values()) {
+      ThreeVal eligible = QuantifierBindings.disjointnessOf(declaration, picked, binding);
+      if (eligible == FALSE) continue;
+      if (restriction.isPresent()) {
+        evaluationTable.addStackFrame();
+        try {
+          evaluationTable.addRelation(candidate, binding);
+          eligible = eligible.and(restriction.get().accept(this));
+        } finally {
+          evaluationTable.popStackFrame();
+        }
+      }
+      if (eligible == UNKNOWN) accumulator.uncertain = true;
+      if (eligible != TRUE) continue;
+
+      picked.add(binding);
+      selectBindings(
+          expr, declIndex, bindings, picked, candidate, restriction,
+          assignmentContainsOverflow || binding.containsOverflow(), accumulator);
+      picked.removeLast();
       if (accumulator.settled()) return;
     }
   }

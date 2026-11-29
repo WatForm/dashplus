@@ -128,13 +128,16 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
   public TupleSet visit(AlloyLetExpr letExpr) {
     logger.enter("LetExpr " + letExpr);
     evaluationTable.addStackFrame();
-    for (var asn : letExpr.asns) {
-      evaluationTable.addRelation(qnameOf(asn.qname), asn.expr.accept(this));
+    try {
+      for (var asn : letExpr.asns) {
+        evaluationTable.addRelation(qnameOf(asn.qname), asn.expr.accept(this));
+      }
+      var result = letExpr.body.accept(this);
+      logger.exit("LetExpr " + result);
+      return result;
+    } finally {
+      evaluationTable.popStackFrame();
     }
-    var result = letExpr.body.accept(this);
-    evaluationTable.popStackFrame();
-    logger.enter("LetExpr " + result);
-    return result;
   }
 
   public TupleSet visit(AlloyQuantificationExpr quantificationExpr) {

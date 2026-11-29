@@ -24,6 +24,7 @@ import java.util.Set;
 
 public final class EvaluationTable {
   private final Deque<Map<Qname, TupleSet>> relations = new ArrayDeque<>();
+  private final AlloyModel model;
   private final AtomFactory atomFactory;
   private final TupleSet intSet;
   private final TupleSet intNext;
@@ -37,7 +38,7 @@ public final class EvaluationTable {
 
   public EvaluationTable(Instance instance, AlloyModel model) {
     Objects.requireNonNull(instance);
-    Objects.requireNonNull(model);
+    this.model = Objects.requireNonNull(model);
     Qname stringQname = Qname.thisQname(AlloyStrings.STRING);
     this.stringLabels =
         instance.allSigQnames().contains(stringQname)
@@ -149,6 +150,10 @@ public final class EvaluationTable {
 
   public Optional<AlloyBlock> getCallableBody(Qname callable) {
     return Optional.ofNullable(callableBodies.get(callable));
+  }
+
+  Optional<AlloyExpr> candidateRestriction(AlloyDecl decl, AlloyExpr candidate) {
+    return model.candidateRestriction(decl, candidate);
   }
 
   public boolean isPredicate(Qname callable) {

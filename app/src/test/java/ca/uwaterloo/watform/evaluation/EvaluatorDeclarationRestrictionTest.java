@@ -30,6 +30,7 @@ class EvaluatorDeclarationRestrictionTest {
         var rebuilt = (AlloyQuantificationExpr) new ReplaceExprVis(e -> false, e -> e).visit(formula);
         assertNotSame(formula.decls.getFirst(), rebuilt.decls.getFirst());
         for (var quantifier : List.of(formula, rebuilt)) {
+          assertEquals(FALSE, quantifier.accept(evaluator(model)));
           var decl = quantifier.decls.getFirst();
           assertEquals(AlloyQtEnum.SET, decl.mul.orElseThrow());
           check(model, decl, "none -> none", FALSE);
