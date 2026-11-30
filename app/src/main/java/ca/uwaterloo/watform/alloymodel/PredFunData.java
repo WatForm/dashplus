@@ -6,8 +6,10 @@ import static ca.uwaterloo.watform.utils.GeneralUtil.*;
 import static ca.uwaterloo.watform.utils.GeneralUtil.reqNonNull;
 import static ca.uwaterloo.watform.utils.ImplementationError.nullField;
 
+import ca.uwaterloo.watform.alloyast.AlloyQtEnum;
 import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyDecl;
+import ca.uwaterloo.watform.alloyast.paragraph.AlloyFunPara.Mul;
 import ca.uwaterloo.watform.utils.Pos;
 import java.util.*;
 
@@ -32,10 +34,18 @@ public class PredFunData {
   public static class ResultInfo {
     public AlloyExpr expr;
     public Optional<Integer> arity;
+    private final Mul declaredMultiplicity;
 
-    ResultInfo(AlloyExpr expr, Optional<Integer> arity) {
+    ResultInfo(Mul declaredMultiplicity, AlloyExpr expr, Optional<Integer> arity) {
+      this.declaredMultiplicity = declaredMultiplicity;
       this.expr = expr;
       this.arity = arity;
+    }
+
+    AlloyQtEnum effectiveMultiplicity() {
+      if (declaredMultiplicity == Mul.DEFAULTSET)
+        return arity.orElseThrow() == 1 ? AlloyQtEnum.ONE : AlloyQtEnum.SET;
+      return AlloyQtEnum.valueOf(declaredMultiplicity.name());
     }
 
     @Override
@@ -57,20 +67,19 @@ public class PredFunData {
     this.pos = other.pos;
     this.argInfoList =
         mapBy(other.argInfoList, argument -> new ArgInfo(argument.decl, argument.arity));
-    this.resultInfo = other.resultInfo.map(result -> new ResultInfo(result.expr, result.arity));
+    this.resultInfo =
+        other.resultInfo.map(result -> new ResultInfo(result.declaredMultiplicity, result.expr, result.arity));
     this.body = other.body;
     this.isResolved = other.isResolved;
   }
 
   private PredFunData(
-      Pos p, List<AlloyDecl> argsDeclList, Optional<AlloyExpr> optionalResultExpr, AlloyExpr body) {
+      Pos p, List<AlloyDecl> argsDeclList, Optional<ResultInfo> resultInfo, AlloyExpr body) {
 
     for (AlloyDecl decl : argsDeclList) {
       this.argInfoList.add(new ArgInfo(decl, UNKNOWN_ARITY));
     }
-    if (optionalResultExpr.isPresent())
-      this.resultInfo = Optional.of(new ResultInfo(optionalResultExpr.get(), UNKNOWN_ARITY));
-    else this.resultInfo = Optional.empty();
+    this.resultInfo = resultInfo;
     this.body = body;
     this.pos = p;
   }
@@ -82,8 +91,14 @@ public class PredFunData {
 
   public static PredFunData FunData(
       Pos p, List<AlloyDecl> argsDeclList, AlloyExpr resultExpr, AlloyExpr body) {
+    return FunData(p, argsDeclList, Mul.DEFAULTSET, resultExpr, body);
+  }
+
+  static PredFunData FunData(
+      Pos p, List<AlloyDecl> argsDeclList, Mul mul, AlloyExpr resultExpr, AlloyExpr body) {
     reqNonNull(nullField(Pos.UNKNOWN, resultExpr), resultExpr);
-    return new PredFunData(p, argsDeclList, Optional.of(resultExpr), body);
+    var result = new ResultInfo(mul, resultExpr, UNKNOWN_ARITY);
+    return new PredFunData(p, argsDeclList, Optional.of(result), body);
   }
 
   int argumentCount() {

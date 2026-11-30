@@ -396,15 +396,10 @@ public class SMResolve extends SMCmds {
       equalArities(left, right);
       AlloyCmpExpr membership =
           new AlloyCmpExpr(comparison.pos, left.exp, false, comparison.comp, right.exp);
-      AlloyExpr result = membership;
-      if (ArrowMultiplicity.unparenthesize(right.exp) instanceof AlloyArrowExpr) {
-        Set<String> enclosingNames = new HashSet<>();
+      Set<String> enclosingNames = new HashSet<>();
+      if (ArrowMultiplicity.unparenthesize(right.exp) instanceof AlloyArrowExpr)
         localArities.forEach(entry -> enclosingNames.add(entry.getKey().name));
-        result = ArrowMultiplicity.lower(membership, enclosingNames);
-      }
-      // Membership comes first; existing three-valued conjunction handles cardinality next.
-      if (multiplicity != null && multiplicity.qt != AlloyQtEnum.SET)
-        result = new AlloyAndExpr(comparison.pos, result, multiplicity.rebuild(left.exp));
+      AlloyExpr result = ArrowMultiplicity.lowerSubset(membership, multiplicity, enclosingNames);
       // 'not in' negates subset membership and the cardinality condition together.
       if (comparison.neg) result = new AlloyNegExpr(comparison.pos, result);
       return new ResolveInfo(ONE_ARITY, result);

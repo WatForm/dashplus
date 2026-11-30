@@ -21,8 +21,16 @@ final class ArrowMultiplicity {
     return expression;
   }
 
+  /** Both operands are resolved. Apply whole-relation cardinality after subset and slice checks. */
+  static AlloyExpr lowerSubset(
+      AlloyCmpExpr membership, AlloyQtExpr multiplicity, Set<String> enclosingNames) {
+    AlloyExpr result = lower(membership, enclosingNames);
+    if (multiplicity == null || multiplicity.qt == AlloyQtEnum.SET) return result;
+    return new AlloyAndExpr(membership.pos, result, multiplicity.rebuild(membership.left));
+  }
+
   /** Lower an unnegated comparison; the caller handles whole-formula negation. */
-  static AlloyExpr lower(AlloyCmpExpr comparison, Set<String> enclosingNames) {
+  private static AlloyExpr lower(AlloyCmpExpr comparison, Set<String> enclosingNames) {
     var restriction = restriction(comparison.left, comparison.right, enclosingNames);
     if (restriction.isEmpty()) return comparison;
     AlloyExpr membership = comparison.rebuild(comparison.left, strip(comparison.right));

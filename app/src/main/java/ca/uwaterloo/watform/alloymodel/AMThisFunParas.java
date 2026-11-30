@@ -30,6 +30,7 @@ public class AMThisFunParas extends AMThisPredParas {
         funPara.pos,
         nameSpaceQname(nameSpace, funPara.getName()),
         funPara.arguments,
+        funPara.mul,
         funPara.sub,
         funPara.block);
   }

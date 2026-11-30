@@ -12,6 +12,7 @@ import static ca.uwaterloo.watform.alloymodel.ResolveInfo.*;
 import static ca.uwaterloo.watform.utils.GeneralUtil.*;
 import static ca.uwaterloo.watform.utils.ImplementationError.nullField;
 
+import ca.uwaterloo.watform.alloyast.paragraph.AlloyFunPara.Mul;
 import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyDecl;
 import ca.uwaterloo.watform.alloyast.expr.unary.*;
@@ -47,11 +48,16 @@ public class SMPredFuns extends SMFields {
 
   public void createFun(
       Pos p, Qname funName, List<AlloyDecl> argDeclList, AlloyExpr resultExpr, AlloyExpr body) {
+    createFun(p, funName, argDeclList, Mul.DEFAULTSET, resultExpr, body);
+  }
+
+  public void createFun(
+      Pos p, Qname funName, List<AlloyDecl> argDeclList, Mul mul, AlloyExpr resultExpr, AlloyExpr body) {
     if (this.createSM) {
-      reqNonNull(nullField(p, this), funName, argDeclList, resultExpr, body);
+      reqNonNull(nullField(p, this), funName, argDeclList, mul, resultExpr, body);
       this.predFunTable
           .computeIfAbsent(funName, k -> new ArrayList())
-          .add(FunData(p, argDeclList, resultExpr, body));
+          .add(FunData(p, argDeclList, mul, resultExpr, body));
       // System.out.println("at creation: " + funName.toString());
       // System.out.println(this.predFunTable.get(funName));
     }
@@ -196,9 +202,8 @@ public class SMPredFuns extends SMFields {
                 resolvedGroups);
         // put it back in the table
         if (resultResolveInfo.arity.isPresent()) {
-          predFunData.resultInfo =
-              Optional.of(
-                  new PredFunData.ResultInfo(resultResolveInfo.exp, resultResolveInfo.arity));
+          resultInfo.get().expr = resultResolveInfo.exp;
+          resultInfo.get().arity = resultResolveInfo.arity;
           // 4a) check body arity matches return type arity
           if (bodyResolveInfo.arity.get() != resultResolveInfo.arity.get()) {
             System.out.println("body: " + predFunData.body.toString());
@@ -413,10 +418,15 @@ public class SMPredFuns extends SMFields {
     return mapBy(this.predFunTable.get(chosen).get(0).argInfoList, a -> a.decl);
   }
 
+  /** The relation bound, with its arrow annotations and without a cardinality wrapper. */
   public AlloyExpr funResultExpr(Qname qname) {
+    return funResultInfo(qname).expr;
+  }
+
+  protected ResultInfo funResultInfo(Qname qname) {
     isFun(qname);
     // KENG: this chooses the first one
     Qname chosen = this.possibleMatches(qname).get(0);
-    return this.predFunTable.get(chosen).get(0).resultInfo.get().expr;
+    return this.predFunTable.get(chosen).get(0).resultInfo.orElseThrow();
   }
 }
