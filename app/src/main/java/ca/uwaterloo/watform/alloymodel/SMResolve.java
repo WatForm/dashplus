@@ -105,12 +105,7 @@ public class SMResolve extends SMCmds {
     this.nameSpace = nameSpace;
     this.usePredFun = false;
     ResolveVis resolveVis = new ResolveVis(this.nameSpace);
-    for (AlloyDecl arg : args) {
-      for (AlloyDecl d : arg.expand()) {
-        ResolveInfo dResult = resolveVis.visit(d.expr);
-        resolveVis.localPush(nameSpaceQname(nameSpace, d.getName()), dResult.arity);
-      }
-    }
+    resolveVis.pushArguments(args);
     return resolveVis.visit(e);
   }
 
@@ -124,12 +119,7 @@ public class SMResolve extends SMCmds {
     this.usePredFun = true;
 
     ResolveVis resolveVis = new ResolveVis(this.nameSpace);
-    for (AlloyDecl arg : args) {
-      for (AlloyDecl d : arg.expand()) {
-        ResolveInfo dResult = resolveVis.visit(d.expr);
-        resolveVis.localPush(nameSpaceQname(nameSpace, d.getName()), dResult.arity);
-      }
-    }
+    resolveVis.pushArguments(args);
     return resolveVis.visit(e);
     // don't need to take local vars off the stack b/c visitor ends here
   }
@@ -188,6 +178,14 @@ public class SMResolve extends SMCmds {
         }
       }
       return Optional.empty();
+    }
+
+    private void pushArguments(List<AlloyDecl> groups) {
+      for (AlloyDecl group : groups) {
+        ResolveInfo bound = visit(group.expr);
+        for (AlloyQnameExpr name : group.qnames)
+          localPush(nameSpaceQname(nameSpaceWithin, name.getName()), bound.arity);
+      }
     }
 
     // the following are used outside this arity checker for fun/pred paragraphs

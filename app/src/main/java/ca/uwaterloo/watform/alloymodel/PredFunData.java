@@ -47,6 +47,7 @@ public class PredFunData {
   }
 
   public Pos pos;
+  // One entry per declaration group, with its shared bound and arity.
   public List<ArgInfo> argInfoList = emptyList();
   public Optional<ResultInfo> resultInfo;
   public AlloyExpr body;
@@ -83,6 +84,14 @@ public class PredFunData {
       Pos p, List<AlloyDecl> argsDeclList, AlloyExpr resultExpr, AlloyExpr body) {
     reqNonNull(nullField(Pos.UNKNOWN, resultExpr), resultExpr);
     return new PredFunData(p, argsDeclList, Optional.of(resultExpr), body);
+  }
+
+  int argumentCount() {
+    int count = 0;
+    for (ArgInfo group : argInfoList) {
+      count += group.decl.qnames.size();
+    }
+    return count;
   }
 
   @Override

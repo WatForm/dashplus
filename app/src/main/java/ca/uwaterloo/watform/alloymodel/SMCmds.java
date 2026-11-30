@@ -237,11 +237,11 @@ public class SMCmds extends SMConstraints {
     } else if (cmdData.predFunQname.isPresent()) {
       Qname predFunQname = cmdData.predFunQname.get();
       // I think resolve has already checked that predFunQname exists
-      List<AlloyDecl> argDecls = this.predFunArgDecls(predFunQname);
+      List<AlloyDecl> argDecls = this.predFunArgGroups(predFunQname);
+      List<AlloyExpr> arguments = new ArrayList<>(flatten(mapBy(argDecls, group -> group.qnames)));
       // p[a,b] or f[a,b]
       AlloyExpr predFunCall =
-          new AlloyBracketExpr(
-              predFunQname.toAlloyExpr(Kind.PREDFUN), mapBy(argDecls, d -> d.qnames.get(0)));
+          new AlloyBracketExpr(predFunQname.toAlloyExpr(Kind.PREDFUN), arguments);
 
       // must be a run
       if (this.isPred(cmdData.predFunQname.get())) {
