@@ -6,6 +6,7 @@ import static ca.uwaterloo.watform.parser.AlloyParser.parseExpr;
 import static org.junit.jupiter.api.Assertions.*;
 
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyDecl;
+import ca.uwaterloo.watform.alloyast.expr.var.AlloyQnameExpr;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -86,6 +87,26 @@ class ModelCopyIsolationTest {
     assertTrue(original.fieldProduct(f).isEmpty());
     // Field iteration order is part of inherited field lookup, and must survive copying.
     assertEquals(original.allFieldQnames(), copy.allFieldQnames());
+  }
+
+  @Test
+  void unrelatedFieldOverloadPreservesOwnerRelativeBindingAndArity() {
+    String initial = "sig A {} sig S { a: set A, f: a }";
+    String addition = "sig T { a: set A }";
+    AlloyModel extended = model(initial);
+    extended.resolve();
+    addSignatures(extended, addition);
+    for (AlloyModel candidate : List.of(extended, model(initial + " " + addition),
+        model("sig A {} " + addition + " sig S { a: set A, f: a }"))) {
+      for (int pass = 0; pass < 2; pass++) {
+        candidate.resolve();
+        Qname f = fieldQname("this", "S", "f");
+        var bound = assertInstanceOf(AlloyQnameExpr.class, candidate.fieldExpr(f, "this"));
+        assertEquals(fieldQname("this", "S", "a"), alloyQnameExprToQname(bound));
+        assertEquals(Optional.of(2), candidate.fieldArity(f));
+        assertEquals(3, candidate.allConstraints().size());
+      }
+    }
   }
 
   @Test

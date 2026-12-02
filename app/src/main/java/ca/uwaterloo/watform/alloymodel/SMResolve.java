@@ -1047,6 +1047,9 @@ public class SMResolve extends SMCmds {
 
         List<Qname> sigMatches = SMResolve.this.sigQnameMatches(qname, this.nameSpaceWithin);
         List<Qname> fieldMatches = SMResolve.this.fieldQnameMatches(qname, this.nameSpaceWithin);
+        if (sigParentOfField.isPresent() && !qname.isFullQname() && fieldMatches.size() > 1) {
+          fieldMatches = fieldsVisibleFrom(sigParentOfField.get(), fieldMatches);
+        }
         List<Qname> predFunMatches =
             SMResolve.this.predFunQnameMatches(qname, this.nameSpaceWithin);
 
@@ -1070,9 +1073,9 @@ public class SMResolve extends SMCmds {
           // for now I'm just saying the arity is 1
           return new ResolveInfo(Optional.of(1), chosen.toAlloyExpr(varExpr.pos, Kind.SIG));
 
-        } else if (SMResolve.this.isField(qname, this.nameSpaceWithin)) {
+        } else if (!fieldMatches.isEmpty()) {
           // KENG NOTE: I'm picking one for now
-          chosen = SMResolve.this.fieldQnameMatches(qname, this.nameSpaceWithin).get(0);
+          chosen = fieldMatches.getFirst();
 
           if (SMResolve.this.sigParentOfField.isPresent()) {
             // we are checking a bounding expression of a field
@@ -1099,7 +1102,6 @@ public class SMResolve extends SMCmds {
             // sigParent is absent meaning we are not checking a bounding
             // expression of a field
             // KENG NOTE: I'm picking one for now
-            chosen = SMResolve.this.fieldQnameMatches(qname, this.nameSpaceWithin).get(0);
             return new ResolveInfo(
                 SMResolve.this.fieldArity(chosen), chosen.toAlloyExpr(varExpr.pos, Kind.FIELD));
           }

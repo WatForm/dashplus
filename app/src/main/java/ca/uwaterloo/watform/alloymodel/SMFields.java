@@ -49,28 +49,22 @@ public class SMFields extends SMImports {
   }
 
   protected Map<String, Qname> inheritedFields(Qname sigQname) {
+    Map<String, Qname> fields = new LinkedHashMap<>();
+    for (Qname field : fieldsVisibleFrom(sigQname, allFieldQnames()))
+      fields.put(field.name, field);
+    return fields;
+  }
+
+  protected List<Qname> fieldsVisibleFrom(Qname owner, List<Qname> candidates) {
     Set<Qname> ancestors = new LinkedHashSet<>();
     Deque<Qname> remaining = new ArrayDeque<>();
-    remaining.add(sigQname);
-
+    remaining.add(owner);
     while (!remaining.isEmpty()) {
       Qname current = remaining.removeFirst();
-      if (!ancestors.add(current)) continue;
-
-      remaining.addAll(this.allParents(current));
+      if (ancestors.add(current)) remaining.addAll(allParents(current));
     }
-
-    Map<String, Qname> fields = new LinkedHashMap<>();
-    for (Qname field : this.allFieldQnames()) {
-      boolean inherited =
-          containsMatch(
-              setToList(ancestors),
-              ancestor ->
-                  ancestor.nameSpace.equals(field.nameSpace)
-                      && ancestor.name.equals(field.sigParent));
-      if (inherited) fields.put(field.name, field);
-    }
-    return fields;
+    return filterBy(
+        candidates, field -> ancestors.contains(nameSpaceQname(field.nameSpace, field.sigParent)));
   }
 
   // does not depend on context
@@ -117,11 +111,15 @@ public class SMFields extends SMImports {
       QuadFunction<AlloyExpr, String, Optional<String>, List<AlloyDecl>, ResolveInfo> resolve1) {
 
     for (Qname fieldQname : this.allFieldQnames()) {
-      AlloyExpr fieldExpr = this.fieldTable.get(fieldQname).expr;
+      FieldData field = this.fieldTable.get(fieldQname);
+      // A resolved field already has its bound and owner-inclusive arity. New fields
+      // can overload its names without changing that binding.
+      if (field.arity.isPresent()) continue;
+      AlloyExpr fieldExpr = field.expr;
       // throws an error if it can't calculate it and set defaults
       ResolveInfo resolveInfo =
           resolve1.apply(
-              this.fieldExpr(fieldQname, fieldQname.nameSpace),
+              fieldExpr,
               fieldQname.nameSpace,
               Optional.of(fieldQname.sigParent),
               emptyList());
@@ -130,8 +128,8 @@ public class SMFields extends SMImports {
       } else {
         // fields have +1 in arity than returned here b/c of sig
         int fieldArity = resolveInfo.arity.get() + 1;
-        this.fieldTable.get(fieldQname).arity = Optional.of(fieldArity);
-        this.fieldTable.get(fieldQname).expr = resolveInfo.exp;
+        field.arity = Optional.of(fieldArity);
+        field.expr = resolveInfo.exp;
         // KENG: also need to set this.fieldTable.get(fieldQname).product
       }
     }

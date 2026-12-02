@@ -19,6 +19,7 @@ import ca.uwaterloo.watform.alloyast.expr.var.*;
 import ca.uwaterloo.watform.alloyexprvisitor.ReplaceExprVis;
 import ca.uwaterloo.watform.utils.*;
 import java.util.*;
+import java.util.function.Function;
 
 public class SMConstraints extends SMPredFuns {
 
@@ -31,7 +32,7 @@ public class SMConstraints extends SMPredFuns {
     }
   }
 
-  private record SignatureConstraint(Qname sig, AlloyExpr expr) {}
+  private record SignatureConstraint(Qname sig, Function<SMConstraints, AlloyExpr> expression) {}
 
   private List<SignatureConstraint> pendingSignatureConstraints = new ArrayList<>();
 
@@ -48,14 +49,14 @@ public class SMConstraints extends SMPredFuns {
   protected void resolveSMConstraints(
       TriFunction<AlloyExpr, String, List<AlloyDecl>, ResolveInfo> resolve2) {
     // Parent links and fields have been resolved before this stage.
-    for (SignatureConstraint constraint : pendingSignatureConstraints) {
-      createConstraint(
-          constraint.sig.nameSpace,
-          desugar(constraint.expr, constraint.sig, inheritedFields(constraint.sig)));
+    List<Constraint> toResolve = new ArrayList<>(constraints);
+    for (SignatureConstraint pending : pendingSignatureConstraints) {
+      AlloyExpr expr =
+          desugar(pending.expression.apply(this), pending.sig, inheritedFields(pending.sig));
+      toResolve.add(new Constraint(pending.sig.nameSpace, expr, false));
     }
-    pendingSignatureConstraints.clear();
     List<Constraint> newConstraints = emptyList();
-    for (Constraint c : this.constraints) {
+    for (Constraint c : toResolve) {
       if (!c.resolved) {
         ResolveInfo r = resolve2.apply(c.expr, c.nameSpace, emptyList());
         if (r.arity.isPresent()) {
@@ -66,10 +67,29 @@ public class SMConstraints extends SMPredFuns {
       } else newConstraints.add(c);
     }
     this.constraints = newConstraints;
+    pendingSignatureConstraints.clear();
   }
 
   protected void deferSignatureConstraint(Qname sig, AlloyExpr expr) {
-    if (this.createSM) pendingSignatureConstraints.add(new SignatureConstraint(sig, expr));
+    if (this.createSM) pendingSignatureConstraints.add(new SignatureConstraint(sig, model -> expr));
+  }
+
+  protected void deferFieldConstraint(Qname owner, AlloyDecl declaration) {
+    if (!createSM) return;
+    Qname field = fieldQname(owner.nameSpace, owner.name, declaration.getName());
+    pendingSignatureConstraints.add(
+        new SignatureConstraint(owner, model -> model.fieldConstraint(field, declaration)));
+  }
+
+  private AlloyExpr fieldConstraint(Qname field, AlloyDecl declaration) {
+    AlloyQnameExpr name = declaration.qnames.getFirst();
+    AlloyExpr bound = declaration.expr;
+    if (declaration.mul.orElse(null) == AlloyQtEnum.EXACTLY) return AlloyEqual(name, bound);
+    // The field relation includes the owner column. A binary field has a unary bound.
+    AlloyQtEnum mul = declaration.mul.orElseGet(
+        () -> fieldArity(field).orElseThrow() == 2 ? AlloyQtEnum.ONE : AlloyQtEnum.SET);
+    if (mul != AlloyQtEnum.SET) bound = new AlloyQtExpr(declaration.pos, mul, bound);
+    return AlloyIn(name, bound);
   }
 
   private static Boolean desugarTest(AlloyExpr e, Map<String, Qname> visibleFields) {
