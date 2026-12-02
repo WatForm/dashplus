@@ -154,9 +154,9 @@ public class SMCmds extends SMConstraints {
     for (Qname qname : this.assertTable.keySet()) {
       expr = this.assertTable.get(qname);
       r = resolve2.apply(expr, qname.nameSpace, emptyList());
-      if (r.arity.isPresent()) this.assertTable.put(qname, r.exp);
+      if (!r.type.isAmbiguous()) this.assertTable.put(qname, r.exp);
       else {
-        throw AlloyModelError.unknownArity(expr.pos, expr.toString());
+        throw AlloyModelError.unknownType(expr.pos, expr.toString());
       }
     }
 
@@ -214,8 +214,8 @@ public class SMCmds extends SMConstraints {
         } else {
           expr = cmdData.block.get();
           r = resolve2.apply(expr, qname.nameSpace, emptyList());
-          if (r.arity.isPresent()) cmdData.block = Optional.of(((AlloyBlock) r.exp));
-          else throw AlloyModelError.unknownArity(expr.pos, expr.toString());
+          if (!r.type.isAmbiguous()) cmdData.block = Optional.of(((AlloyBlock) r.exp));
+          else throw AlloyModelError.unknownType(expr.pos, expr.toString());
         }
         cmdData.isResolved = true;
       }

@@ -3,6 +3,7 @@ package ca.uwaterloo.watform.alloyast.expr;
 import ca.uwaterloo.watform.alloyast.AlloyASTNode;
 import ca.uwaterloo.watform.alloyexprvisitor.AlloyExprVis;
 import ca.uwaterloo.watform.alloymodel.alloytype.AlloyRelationType;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType;
 import ca.uwaterloo.watform.utils.*;
 
 public abstract class AlloyExpr extends AlloyASTNode {
@@ -42,7 +43,41 @@ public abstract class AlloyExpr extends AlloyASTNode {
 
   public static final int ALWAYS_PAREN = 150;
 
-  public AlloyRelationType type;
+  private AlloyRelationType relevanceType;
+  private AlloyUnionType boundingType;
+  private int typeStage = 0; // 0 = not started, 1 = bounding type, 2 = relevance type
+
+  // relevance type
+  public AlloyRelationType getType() {
+    if (typeStage != 1) {
+      // error, relevance type not computed yet!
+    }
+    return relevanceType;
+  }
+
+  public AlloyUnionType getBoundingType() {
+    return boundingType;
+  }
+
+  public void addBoundingType(AlloyUnionType newType) {
+    if (typeStage == 0) {
+      boundingType = newType;
+      typeStage++;
+    } else {
+      // error, bounding type already assigned!
+    }
+  }
+
+  public void addRelevanceType(AlloyRelationType newType) {
+    if (typeStage == 1) {
+      relevanceType = newType;
+      typeStage++;
+    } else if (typeStage == 0) {
+      // error, bounding type not assigned!
+    } else {
+      // error, relevance type already assigned!
+    }
+  }
 
   public AlloyExpr(Pos pos) {
     super(pos);

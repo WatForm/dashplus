@@ -5,6 +5,7 @@ import static ca.uwaterloo.watform.alloymodel.ResolveInfo.*;
 import static ca.uwaterloo.watform.utils.GeneralUtil.*;
 
 import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType;
 import java.util.*;
 
 public class FieldData {
@@ -13,7 +14,7 @@ public class FieldData {
   // they have getters and setters
   protected AlloyExpr expr;
   // everything will get a fieldArity after resolve
-  protected Optional<Integer> arity = UNKNOWN_ARITY;
+  protected AlloyUnionType type = new AlloyUnionType();
   protected List<Qname> product = emptyList();
 
   // eventually we could add something about its basic type
@@ -24,13 +25,7 @@ public class FieldData {
 
   @Override
   public String toString() {
-    return expr
-        + ","
-        + "arity="
-        + (arity.isPresent() ? Integer.toString(arity.get()) : "?")
-        + ", "
-        + product
-        + '}';
+    return expr + "," + "type=" + type + ", " + product + '}';
   }
 
   // setters

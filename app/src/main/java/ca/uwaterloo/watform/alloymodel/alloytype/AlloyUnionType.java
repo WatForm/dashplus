@@ -14,11 +14,17 @@ public class AlloyUnionType {
   public static final String IDEN_TYPE_STR = "[Iden]";
   public static final String INVALID_TYPE_STR = "[Invalid]";
 
+  public static final AlloyUnionType FORMULA_TYPE = new AlloyUnionType(FORMULA_TYPE_STR);
+  public static final AlloyUnionType NONE_TYPE = new AlloyUnionType(NONE_TYPE_STR);
+  public static final AlloyUnionType INTEGER_TYPE = new AlloyUnionType(INTEGER_TYPE_STR);
+  public static final AlloyUnionType UNIV_TYPE = new AlloyUnionType(UNIV_TYPE_STR);
+  public static final AlloyUnionType IDEN_TYPE = new AlloyUnionType(IDEN_TYPE_STR);
+
   // each member of the list is a possible overload
   private List<AlloyRelationType> type;
 
   // constructors
-  AlloyUnionType() {
+  public AlloyUnionType() {
     this.type = emptyList();
   }
 
@@ -26,7 +32,7 @@ public class AlloyUnionType {
     this.type = new ArrayList<>(List.of(new AlloyRelationType(s)));
   }
 
-  AlloyUnionType(List<AlloyRelationType> typeList) {
+  public AlloyUnionType(List<AlloyRelationType> typeList) {
     this.type = typeList;
   }
 
@@ -36,6 +42,16 @@ public class AlloyUnionType {
   }
 
   // accessors
+  public AlloyRelationType toRelationType() {
+    if (this.type.size() > 1) System.out.println("Illegala!");
+    return this.type.get(0);
+  }
+
+  public AlloyBasicType toBasicType() {
+    if (this.type.size() > 1) System.out.println("Illegalalsk!");
+    return this.type.get(0).toBasicType();
+  }
+
   public int getArity() {
     // arity is 0 if this is empty
     if (this.type.size() == 0) return 0;
@@ -77,6 +93,20 @@ public class AlloyUnionType {
 
   public boolean isUniverse() {
     return this.equals(new AlloyUnionType(UNIV_TYPE_STR));
+  }
+
+  public boolean matches(AlloyUnionType oType) {
+    for (AlloyRelationType t1 : this.type) {
+      for (AlloyRelationType t2 : oType.type) {
+        // if (t1.matches(t2)) return true;
+      }
+    }
+    return false;
+  }
+
+  public AlloyUnionType restrict(AlloyUnionType oType) {
+    // KSE_TODO
+    return FORMULA_TYPE;
   }
 
   // type computations

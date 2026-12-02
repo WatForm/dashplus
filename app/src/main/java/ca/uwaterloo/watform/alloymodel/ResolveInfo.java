@@ -3,21 +3,22 @@ package ca.uwaterloo.watform.alloymodel;
 import static ca.uwaterloo.watform.utils.GeneralUtil.*;
 
 import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType;
 import java.util.*;
 import java.util.stream.Collectors;
 
 class ResolveInfo {
-  final Optional<Integer> arity;
+  final AlloyUnionType type;
   final AlloyExpr exp;
   // these are the arities of expected arguments to a pred/fun
-  final List<Optional<Integer>> argArities;
+  final List<AlloyUnionType> argTypes;
 
   // KENG TODO: probably need returnType info here as well
 
-  ResolveInfo(Optional<Integer> arity, AlloyExpr exp) {
-    this.arity = arity;
+  ResolveInfo(AlloyUnionType type, AlloyExpr exp) {
+    this.type = type;
     this.exp = exp;
-    this.argArities = emptyList();
+    this.argTypes = emptyList();
   }
 
   /*
@@ -28,9 +29,9 @@ class ResolveInfo {
   }
   */
 
-  ResolveInfo(List<Optional<Integer>> argArities, Optional<Integer> arity, AlloyExpr exp) {
-    this.argArities = argArities;
-    this.arity = arity;
+  ResolveInfo(List<AlloyUnionType> argTypes, AlloyUnionType type, AlloyExpr exp) {
+    this.argTypes = argTypes;
+    this.type = type;
     this.exp = exp;
   }
 
@@ -38,11 +39,9 @@ class ResolveInfo {
   public String toString() {
     return String.format(
         "(arity=%s, exp=%s, argArities=%s)",
-        arity.map(a -> Integer.toString(a)).orElse("?"),
+        type.toString(),
         exp,
-        argArities.stream()
-            .map(a -> a.map(i -> Integer.toString(i)).orElse("?"))
-            .collect(Collectors.joining(", ", "[", "]")));
+        argTypes.stream().map(a -> a.toString()).collect(Collectors.joining(", ", "[", "]")));
   }
 
   protected static final Optional<Integer> UNKNOWN_ARITY = Optional.empty();

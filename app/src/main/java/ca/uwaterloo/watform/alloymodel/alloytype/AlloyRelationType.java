@@ -23,11 +23,17 @@ public class AlloyRelationType {
   }
 
   // used for building the type
-  private void addType(AlloyBasicType newType) {
+  public void addType(AlloyBasicType newType) {
     this.type.add(newType);
   }
 
   // accessors
+  public AlloyBasicType toBasicType() {
+    if (this.type.size() > 1) System.out.println("Illegalsdla!");
+    // return this.type.get(0);
+    return new AlloyBasicType(AlloyUnionType.FORMULA_TYPE_STR);
+  }
+
   public int getArity() {
     // there should always be at least one entry
     if (this.type.size() == 0) throw AlloyModelImplError.shouldNotReach();

@@ -13,6 +13,8 @@ import ca.uwaterloo.watform.alloyast.paragraph.*;
 import ca.uwaterloo.watform.alloyast.paragraph.command.*;
 import ca.uwaterloo.watform.alloyast.paragraph.module.*;
 import ca.uwaterloo.watform.alloyast.paragraph.sig.*;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType.*;
 import ca.uwaterloo.watform.utils.*;
 import java.util.*;
 
@@ -100,14 +102,18 @@ public class SMFields extends SMImports {
               fieldQname.nameSpace,
               Optional.of(fieldQname.sigParent),
               emptyList());
-      if (!resolveInfo.arity.isPresent()) {
-        throw AlloyModelError.unknownArity(fieldExpr.pos, fieldExpr.toString());
+      if (resolveInfo.type.isAmbiguous()) {
+        throw AlloyModelError.unknownType(fieldExpr.pos, fieldExpr.toString());
       } else {
         // fields have +1 in arity than returned here b/c of sig
-        int fieldArity = resolveInfo.arity.get() + 1;
-        this.fieldTable.get(fieldQname).arity = Optional.of(fieldArity);
+        // int fieldArity = resolveInfo.arity.get() + 1;
+        // this.fieldTable.get(fieldQname).arity = Optional.of(fieldArity);
         this.fieldTable.get(fieldQname).expr = resolveInfo.exp;
         // KENG: also need to set this.fieldTable.get(fieldQname).product
+        // product is just all the types listed, as one space separated string
+        AlloyUnionType fieldType = resolveInfo.type;
+        AlloyUnionType sigType = new AlloyUnionType(fieldQname.nameSpace);
+        this.fieldTable.get(fieldQname).type = sigType.extend(fieldType);
       }
     }
   }
@@ -124,9 +130,9 @@ public class SMFields extends SMImports {
     return this.fieldTable.get(fieldQname).expr;
   }
 
-  protected Optional<Integer> fieldArity(Qname fieldQname) {
+  protected AlloyUnionType fieldType(Qname fieldQname) {
     existsField(fieldQname);
-    return this.fieldTable.get(fieldQname).arity;
+    return this.fieldTable.get(fieldQname).type;
   }
 
   public List<Qname> fieldProduct(Qname fieldQname) {
@@ -136,7 +142,7 @@ public class SMFields extends SMImports {
 
   protected Boolean isFieldResolved(Qname fieldQname) {
     existsField(fieldQname);
-    return this.fieldTable.get(fieldQname).arity.isPresent();
+    return !this.fieldTable.get(fieldQname).type.isAmbiguous();
   }
 
   /*

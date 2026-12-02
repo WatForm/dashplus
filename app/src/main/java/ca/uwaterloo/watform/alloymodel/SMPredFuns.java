@@ -17,6 +17,10 @@ import ca.uwaterloo.watform.alloyast.expr.misc.AlloyDecl;
 import ca.uwaterloo.watform.alloyast.expr.unary.*;
 import ca.uwaterloo.watform.alloyast.expr.var.*;
 import ca.uwaterloo.watform.alloyexprvisitor.CollectExprVis;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyRelationType;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyRelationType.*;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType.*;
 import ca.uwaterloo.watform.utils.*;
 import java.util.*;
 
@@ -172,18 +176,18 @@ public class SMPredFuns extends SMFields {
         // of the decl
         ResolveInfo argResolveInfo =
             resolve1.apply(argInfo.decl, qname.nameSpace, Optional.empty(), emptyList());
-        if (argResolveInfo.arity.isPresent()) {
+        if (!argResolveInfo.type.isAmbiguous()) {
           // put it back in the table
           argInfo.decl = (AlloyDecl) argResolveInfo.exp;
-          argInfo.arity = argResolveInfo.arity;
+          argInfo.type = argResolveInfo.type;
         } else {
-          throw AlloyModelError.unknownArity(argResolveInfo.exp.pos, argResolveInfo.exp.toString());
+          throw AlloyModelError.unknownType(argResolveInfo.exp.pos, argResolveInfo.exp.toString());
         }
       }
       // System.out.println(this.predFunTable.get(qname));
 
       // 2) resolve the body of the pred/fun defn
-      // args should have arity now
+      // args should have type now
       // System.out.println(mapBy(predFunData.argInfoList, x -> x.decl));
       // System.out.println(qname);
       // System.out.println(predFunData.body);
@@ -194,13 +198,13 @@ public class SMPredFuns extends SMFields {
               qname.nameSpace,
               // push the resolved args into the local context
               mapBy(predFunData.argInfoList, x -> x.decl));
-      if (bodyResolveInfo.arity.isPresent()) {
+      if (!bodyResolveInfo.type.isAmbiguous()) {
         predFunData.body = bodyResolveInfo.exp;
       } else {
-        throw AlloyModelError.unknownArity(bodyResolveInfo.exp.pos, bodyResolveInfo.exp.toString());
+        throw AlloyModelError.unknownType(bodyResolveInfo.exp.pos, bodyResolveInfo.exp.toString());
       }
 
-      // 3) resolve the returnType by itself and record its arity
+      // 3) resolve the returnType by itself and record its type
       Optional<PredFunData.ResultInfo> resultInfo = predFunData.resultInfo;
 
       if (resultInfo.isPresent()) {
@@ -213,31 +217,34 @@ public class SMPredFuns extends SMFields {
                 Optional.empty(),
                 mapBy(predFunData.argInfoList, x -> x.decl));
         // put it back in the table
-        if (resultResolveInfo.arity.isPresent()) {
+        if (!resultResolveInfo.type.isAmbiguous()) {
           predFunData.resultInfo =
               Optional.of(
-                  new PredFunData.ResultInfo(resultResolveInfo.exp, resultResolveInfo.arity));
-          // 4a) check body arity matches return type arity
-          if (bodyResolveInfo.arity.get() != resultResolveInfo.arity.get()) {
+                  new PredFunData.ResultInfo(resultResolveInfo.exp, resultResolveInfo.type));
+          // 4a) check body type matches return type
+          if (bodyResolveInfo.type != resultResolveInfo.type) {
             System.out.println("body: " + predFunData.body.toString());
             System.out.println("result: " + resultResolveInfo.exp.toString());
-            throw AlloyModelError.arityMismatchReturnType(
+            throw AlloyModelError.typeMismatchReturnType(
                 predFunData.body.pos,
                 qname.toString(),
-                resultResolveInfo.arity.get(),
-                bodyResolveInfo.arity.get());
+                resultResolveInfo.type,
+                bodyResolveInfo.type);
           }
         } else {
-          throw AlloyModelError.unknownArity(
+          throw AlloyModelError.unknownType(
               resultResolveInfo.exp.pos, resultResolveInfo.exp.toString());
         }
 
       } else {
         // it is a predicate
-        // 4b) check body arity matches return type arity
-        if (bodyResolveInfo.arity.get() != 1) {
-          throw AlloyModelError.arityMismatchReturnType(
-              predFunData.body.pos, qname.toString(), 1, bodyResolveInfo.arity.get());
+        // 4b) check body type matches return type
+        if (bodyResolveInfo.type != AlloyUnionType.FORMULA_TYPE) {
+          throw AlloyModelError.typeMismatchReturnType(
+              predFunData.body.pos,
+              qname.toString(),
+              AlloyUnionType.FORMULA_TYPE,
+              bodyResolveInfo.type);
         }
       }
 
@@ -323,30 +330,34 @@ public class SMPredFuns extends SMFields {
     return !funQnameMatches(qname).isEmpty();
   }
 
-  public List<Optional<Integer>> predFunArgArities(Qname qname) {
+  public List<AlloyUnionType> predFunArgTypes(Qname qname) {
     assert (qname.isFullQname());
     if (this.isPred(qname) || this.isFun(qname)) {
       // KENG TODO: I'm just returning the first match here
       // in both qname and in what matches qname
       // there are two get(0)'s below
       Qname chosen = this.possibleMatches(qname).get(0);
-      return mapBy(this.predFunTable.get(chosen).get(0).argInfoList, a -> a.arity);
+      return mapBy(this.predFunTable.get(chosen).get(0).argInfoList, a -> a.type);
     } else {
       // arity visitor determines if this is an error
       return emptyList();
     }
   }
 
-  public Optional<Integer> predFunReturnArity(Qname qname) {
+  public Optional<AlloyRelationType> predFunReturnType(Qname qname) {
     // KENG TODO: I'm just returning the first match here
     // in both qname and in what matches qname
     // there are two get(0)'s below
     assert (qname.isFullQname());
     if (this.isPred(qname)) {
-      return ONE_ARITY;
+      return Optional.of(new AlloyRelationType(AlloyUnionType.FORMULA_TYPE_STR));
     } else if (this.isFun(qname)) {
-      Qname chosen = this.possibleMatches(qname).get(0);
-      return this.predFunTable.get(chosen).get(0).resultInfo.get().arity;
+      List<Qname> qnames = this.possibleMatches(qname);
+      AlloyRelationType rType = new AlloyRelationType();
+      for (Qname q : qnames) {
+        rType.addType(this.predFunTable.get(q).get(0).resultInfo.get().type.toBasicType());
+      }
+      return Optional.of(rType);
     } else {
       // arity visitor determines if this is an error
       return Optional.empty();

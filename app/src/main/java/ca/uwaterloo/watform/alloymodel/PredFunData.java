@@ -8,6 +8,7 @@ import static ca.uwaterloo.watform.utils.ImplementationError.nullField;
 
 import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyDecl;
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType;
 import ca.uwaterloo.watform.utils.Pos;
 import java.util.*;
 
@@ -17,32 +18,32 @@ public class PredFunData {
   // b/c we may be creating these in resolve
   public static class ArgInfo {
     public AlloyDecl decl;
-    public Optional<Integer> arity;
+    public AlloyUnionType type;
 
-    ArgInfo(AlloyDecl decl, Optional<Integer> arity) {
+    ArgInfo(AlloyDecl decl, AlloyUnionType type) {
       this.decl = decl;
-      this.arity = arity;
+      this.type = type;
     }
 
     public String toString() {
-      return "{" + decl + "(" + arity.map(a -> Integer.toString(a)).orElse("?") + ")}";
+      return "{" + decl + "(" + type.toString() + ")}";
     }
   }
 
   public static class ResultInfo {
     public AlloyExpr expr;
-    public Optional<Integer> arity;
+    public AlloyUnionType type;
 
-    ResultInfo(AlloyExpr expr, Optional<Integer> arity) {
+    ResultInfo(AlloyExpr expr, AlloyUnionType type) {
       this.expr = expr;
-      this.arity = arity;
+      this.type = type;
     }
 
     @Override
     public String toString() {
       StringBuilder sb = new StringBuilder("{");
       expr.toString(sb, 0);
-      return "{" + sb.toString() + "(" + arity.map(a -> Integer.toString(a)).orElse("?") + ")}";
+      return "{" + sb.toString() + "(" + type.toString() + ")}";
     }
   }
 
@@ -56,10 +57,10 @@ public class PredFunData {
       Pos p, List<AlloyDecl> argsDeclList, Optional<AlloyExpr> optionalResultExpr, AlloyExpr body) {
 
     for (AlloyDecl decl : argsDeclList) {
-      this.argInfoList.add(new ArgInfo(decl, UNKNOWN_ARITY));
+      this.argInfoList.add(new ArgInfo(decl, new AlloyUnionType()));
     }
     if (optionalResultExpr.isPresent())
-      this.resultInfo = Optional.of(new ResultInfo(optionalResultExpr.get(), UNKNOWN_ARITY));
+      this.resultInfo = Optional.of(new ResultInfo(optionalResultExpr.get(), new AlloyUnionType()));
     else this.resultInfo = Optional.empty();
     this.body = body;
     this.pos = p;

@@ -42,10 +42,10 @@ public class SMConstraints extends SMPredFuns {
     for (Constraint c : this.constraints) {
       if (!c.resolved) {
         ResolveInfo r = resolve2.apply(c.expr, c.nameSpace, emptyList());
-        if (r.arity.isPresent()) {
+        if (!r.type.isAmbiguous()) {
           newConstraints.add(new Constraint(c.nameSpace, r.exp, true));
         } else {
-          throw AlloyModelError.unknownArity(c.expr.pos, c.toString());
+          throw AlloyModelError.unknownType(c.expr.pos, c.toString());
         }
       } else newConstraints.add(c);
     }

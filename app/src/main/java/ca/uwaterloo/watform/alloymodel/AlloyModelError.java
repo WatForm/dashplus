@@ -1,5 +1,6 @@
 package ca.uwaterloo.watform.alloymodel;
 
+import ca.uwaterloo.watform.alloymodel.alloytype.AlloyUnionType;
 import ca.uwaterloo.watform.utils.*;
 import java.util.List;
 
@@ -19,8 +20,12 @@ public final class AlloyModelError extends UserOrImplError {
 
   // errors
 
-  public static AlloyModelError unknownArity(Pos p, String s) {
-    return new AlloyModelError(p, "Unknown arity: " + s);
+  public static AlloyModelError unknownType(Pos p, String s) {
+    return new AlloyModelError(p, "Unknown type: " + s);
+  }
+
+  public static AlloyModelError boundingTypeIsEmpty(Pos pos, String expr) {
+    return new AlloyModelError(pos, "Bounding type is empty: " + expr);
   }
 
   public static AlloyModelError wrongNumberArgs(Pos p, String s, Integer i, Integer j) {
@@ -74,35 +79,35 @@ public final class AlloyModelError extends UserOrImplError {
         List.of(pos1, pos2), "AlloyModel can only contain one Module declaration: ");
   }
 
-  public static AlloyModelError arityMismatch(Pos pos, String leftExpr, String rightExpr) {
-    return new AlloyModelError(pos, "Arity mismatch between: " + leftExpr + " and " + rightExpr);
+  public static AlloyModelError typeMismatch(Pos pos, String leftExpr, String rightExpr) {
+    return new AlloyModelError(pos, "Type mismatch between: " + leftExpr + " and " + rightExpr);
   }
 
-  public static AlloyModelError arityMismatchPredFunCall(
-      Pos pos, String predFunCall, String expr, Integer expectedArity, Integer arity) {
+  public static AlloyModelError typeMismatchPredFunCall(
+      Pos pos, String predFunCall, String expr, AlloyUnionType expectedType, AlloyUnionType type) {
     return new AlloyModelError(
         pos,
-        "Arity mismatch in arg (expecting arity "
-            + Integer.toString(expectedArity)
+        "Type mismatch in arg (expecting type "
+            + expectedType
             + ") to pred/fun "
             + predFunCall
             + ": "
             + expr
-            + " (has arity: "
-            + Integer.toString(arity)
+            + " (has type: "
+            + type
             + ")");
   }
 
-  public static AlloyModelError arityMismatchReturnType(
-      Pos pos, String name, Integer returnTypeArity, Integer bodyArity) {
+  public static AlloyModelError typeMismatchReturnType(
+      Pos pos, String name, AlloyUnionType returnType, AlloyUnionType bodyType) {
     return new AlloyModelError(
         pos,
-        "Arity of return type of "
+        "Type of return type of "
             + name
             + " ("
-            + Integer.toString(returnTypeArity)
-            + ") does not match arity of body ("
-            + Integer.toString(bodyArity)
+            + returnType
+            + ") does not match type of body ("
+            + bodyType
             + ")");
   }
 
