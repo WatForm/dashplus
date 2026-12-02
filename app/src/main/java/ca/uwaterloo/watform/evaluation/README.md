@@ -1,5 +1,7 @@
 # Evaluation: Atom / AtomTuple / TupleSet Semantics
 
+See [Technical debt](TechnicalDebt.md) for known issues and compact reproducers.
+
 ## `Atom`
 
 Three kinds: `LabelAtom` — the normal, non-integer atom, `IntegerAtom` (a concrete, in-range integer), `OverflowAtom` (an integer whose true value is known to have overflowed (or cannot be precisely determined), tagged with a direction: `OVERFLOW_UP`, `OVERFLOW_DOWN`, or `OVERFLOW_UNKNOWN`).
@@ -46,6 +48,23 @@ remaining receiver argument.
 Bracket application uses the same set-join primitive as dot syntax. The bracket target is evaluated
 normally, then each argument is joined into the current result. If the target is a function QName,
 the QName visitor produces the partial function value before those joins occur.
+
+## Boolean quantifier eligibility
+
+Binding multiplicity determines which relations to enumerate. For each candidate,
+the evaluator checks group disjointness and any arrow multiplicities on the resolved
+bound. A false check skips the candidate. An unknown check skips the candidate and
+marks the count uncertain, even with a constant body. Only eligible assignments reach
+the body. A definite counterexample settles `all`, a definite witness settles `some`
+and `no`, and two definite successes settle `one` and `lone`. A successful assignment
+containing an overflow representative can establish existence but leaves its exact
+count uncertain.
+
+In `x, y: E`, the domain and arrow checks for both names see the outer bindings.
+The evaluator makes both values visible together to later declarations and the body.
+In `x: E, y: x`, the second domain sees the newly bound `x`. A leading `disj`
+requires pairwise disjoint sets of tuples within that group. Domain-side `disj`
+raises an evaluator error.
 
 ## Predicate and function bodies
 
