@@ -59,7 +59,7 @@ java {
 
 // Retired implementations reference APIs that are no longer part of the active model.
 // Tool source sets already exclude these trees; the standard build must do so too.
-// See docs/MultiplicityResolutionBaseline.md for the evidence and retained coverage.
+// See docs/MultiplicityResolutionRoadmap.md for the evidence and retained coverage.
 def legacySourceExcludes = [
     'ca/uwaterloo/watform/cli-no-longer-used/**',
     'ca/uwaterloo/watform/predabstraction/**',
