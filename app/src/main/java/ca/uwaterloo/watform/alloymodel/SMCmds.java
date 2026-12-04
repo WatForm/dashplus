@@ -11,6 +11,8 @@ import static ca.uwaterloo.watform.utils.Reporter.*;
 import ca.uwaterloo.watform.alloyast.AlloyStrings;
 import ca.uwaterloo.watform.alloyast.AssumptionError;
 import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
+import ca.uwaterloo.watform.alloyast.expr.binary.AlloyCmpExpr;
+import ca.uwaterloo.watform.alloyast.expr.unary.AlloyQtExpr;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyBlock;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyBracketExpr;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyDecl;
@@ -85,7 +87,7 @@ public class SMCmds extends SMConstraints {
   protected SMCmds(SMCmds other) {
     super(other);
     this.assertTable = new HashMap<>(other.assertTable);
-    this.cmdTable = new LinkedHashMap<>(other.cmdTable);
+    other.cmdTable.forEach((name, data) -> this.cmdTable.put(name, new CmdData(data)));
     this.modelScopes = new HashMap<>(other.modelScopes);
     this.orderedSigs = new ArrayList<>(other.orderedSigs);
   }
@@ -237,11 +239,11 @@ public class SMCmds extends SMConstraints {
     } else if (cmdData.predFunQname.isPresent()) {
       Qname predFunQname = cmdData.predFunQname.get();
       // I think resolve has already checked that predFunQname exists
-      List<AlloyDecl> argDecls = this.predFunArgDecls(predFunQname);
+      List<AlloyDecl> argDecls = this.predFunArgGroups(predFunQname);
+      List<AlloyExpr> arguments = new ArrayList<>(flatten(mapBy(argDecls, group -> group.qnames)));
       // p[a,b] or f[a,b]
       AlloyExpr predFunCall =
-          new AlloyBracketExpr(
-              predFunQname.toAlloyExpr(Kind.PREDFUN), mapBy(argDecls, d -> d.qnames.get(0)));
+          new AlloyBracketExpr(predFunQname.toAlloyExpr(Kind.PREDFUN), arguments);
 
       // must be a run
       if (this.isPred(cmdData.predFunQname.get())) {
@@ -250,10 +252,16 @@ public class SMCmds extends SMConstraints {
         if (argDecls.isEmpty()) return predFunCall;
         else return AlloySomeVars(argDecls, predFunCall);
       } else {
-        // run f,  where f is a function that takes arg a: A becomes:
-        // run { some a:A | some f[a] }
-        if (argDecls.isEmpty()) return AlloySome(predFunCall);
-        else return AlloySomeVars(argDecls, AlloySome(predFunCall));
+        // run f checks that the function result satisfies its declared return bound.
+        // A set return bound permits an empty result.
+        var result = funResultInfo(predFunQname);
+        var membership =
+            new AlloyCmpExpr(result.expr.pos, predFunCall, false, AlloyCmpExpr.Comp.IN, result.expr);
+        var multiplicity =
+            new AlloyQtExpr(result.expr.pos, result.effectiveMultiplicity(), result.expr);
+        AlloyExpr resultConstraint = ArrowMultiplicity.lowerSubset(membership, multiplicity, Set.of());
+        if (argDecls.isEmpty()) return resultConstraint;
+        else return AlloySomeVars(argDecls, resultConstraint);
       }
     } else {
       // can be a check or run

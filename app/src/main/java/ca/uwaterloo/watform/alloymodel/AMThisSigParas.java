@@ -63,20 +63,9 @@ public class AMThisSigParas extends AMThisEnumParas {
         this.createNonOrderedSigWithExactScopeValue(sigQname, 1);
 
       for (AlloyDecl field : sigPara.fields) {
-        AlloyExpr fieldExpr = field.expr;
-        // may be multiple decls x,y: ... in a field
-        for (AlloyQnameExpr qname : field.qnames) {
-          String fieldName = qname.getName();
-          // in resolve we ensure that this fieldExpr only contains fields from this sig
-          // TODO: should we allow the fieldExpr to contain the fieldName?
-          this.createField(field.pos, nameSpace, fieldName, sigName, fieldExpr);
-          // NAD: put bounding expression as a constraint
-          // this could be redundant -- not sure about this for every case
-          // desugar (f in fieldExpr)
-          // fields from other sigs cannot appear here in AA
-          // but they won't be removed here so they could be allowed past resolve
-          deferSignatureConstraint(sigQname, AlloyIn(new AlloyQnameExpr(fieldName), fieldExpr));
-        }
+        // AlloySigPara.expand has already split multi-name field declarations.
+        this.createField(field.pos, nameSpace, field.getName(), sigName, field.expr);
+        deferFieldConstraint(sigQname, field);
       }
       if (sigPara.block.isPresent()) {
         for (AlloyExpr sigFact : sigPara.block.get().exprs) {

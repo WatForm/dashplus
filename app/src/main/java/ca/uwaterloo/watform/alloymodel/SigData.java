@@ -32,6 +32,21 @@ public class SigData {
     // returns a SigData with all the default values
   }
 
+  protected SigData(SigData other) {
+    this.isTopLevelSig = other.isTopLevelSig;
+    this.isAbstractSig = other.isAbstractSig;
+    this.isOneSig = other.isOneSig;
+    this.isSomeSig = other.isSomeSig;
+    this.isLoneSig = other.isLoneSig;
+    this.isEnumSig = other.isEnumSig;
+    this.isExact = other.isExact;
+    this.pos = other.pos;
+    this.inParents = new ArrayList<>(other.inParents);
+    this.extendsParent = other.extendsParent;
+    this.inChildren = new ArrayList<>(other.inChildren);
+    this.extendsChildren = new ArrayList<>(other.extendsChildren);
+  }
+
   protected static SigData topLevelSigData(Pos pos) {
     SigData sd = new SigData();
     sd.isTopLevelSig = true;

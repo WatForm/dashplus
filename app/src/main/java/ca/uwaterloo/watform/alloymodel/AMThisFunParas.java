@@ -29,7 +29,8 @@ public class AMThisFunParas extends AMThisPredParas {
     this.createFun(
         funPara.pos,
         nameSpaceQname(nameSpace, funPara.getName()),
-        flatten(mapBy(funPara.arguments, decl -> decl.expand())),
+        funPara.arguments,
+        funPara.mul,
         funPara.sub,
         funPara.block);
   }

@@ -31,8 +31,8 @@ public class SMImports extends SMSigs {
 
   protected SMImports(SMImports other) {
     super(other);
-    this.importTable = new HashMap<>(other.importTable);
-    this.importCount = new HashMap<>(other.importCount);
+    other.importTable.forEach((name, data) -> this.importTable.put(name, new ImportData(data)));
+    this.importCount = new LinkedHashMap<>(other.importCount);
   }
 
   // returns the newNameSpace to be used for this import

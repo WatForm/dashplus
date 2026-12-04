@@ -34,7 +34,7 @@ public class AMThisPredParas extends AMThisSigParas {
     this.createPred(
         predPara.pos,
         nameSpaceQname(nameSpace, predPara.getName()),
-        flatten(mapBy(predPara.arguments, decl -> decl.expand())),
+        predPara.arguments,
         predPara.block);
   }
 
