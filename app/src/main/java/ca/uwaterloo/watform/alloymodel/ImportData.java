@@ -17,6 +17,14 @@ public class ImportData {
     this.sigParamValues = sigParamValues;
   }
 
+  public ImportData(ImportData other) {
+    this(
+        other.pos,
+        other.importedModule,
+        new ArrayList<>(other.sigParamValues),
+        other.parentNameSpace);
+  }
+
   public String toString() {
     StringBuilder sb = new StringBuilder("");
 

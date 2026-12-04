@@ -27,6 +27,20 @@ public class CmdData {
 
   public CmdData() {}
 
+  public CmdData(CmdData other) {
+    this.pos = other.pos;
+    this.cmdType = other.cmdType;
+    this.defaultScope = other.defaultScope;
+    this.cmdScopes = new HashMap<>(other.cmdScopes);
+    this.expect = other.expect;
+    this.nameSpaceWithin = other.nameSpaceWithin;
+    this.block = other.block;
+    this.assertOrPredFunQname = other.assertOrPredFunQname;
+    this.predFunQname = other.predFunQname;
+    this.assertQname = other.assertQname;
+    this.isResolved = other.isResolved;
+  }
+
   @Override
   public String toString() {
     // moved to within SMCmds so could print out command nicely

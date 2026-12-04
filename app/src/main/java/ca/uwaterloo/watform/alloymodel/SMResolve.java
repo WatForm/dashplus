@@ -70,6 +70,15 @@ public class SMResolve extends SMCmds {
     }
   }
 
+  /**
+   * Derive the arrow checks for a candidate drawn from this resolved declaration's domain.
+   * Binding cardinality is carried by decl.mul. Evaluate the result in the lexical environment
+   * of the bound with the candidate available. Compatible model copies can use the same tree.
+   */
+  public Optional<AlloyExpr> candidateRestriction(AlloyDecl decl, AlloyExpr candidate) {
+    return ArrowMultiplicity.restriction(candidate, decl.expr, Set.of());
+  }
+
   // 3) definitions of resolve1 and resolve2 -----------------------------------
 
   // this state is only used for calculation of resolve1 and resolve2
@@ -95,12 +104,7 @@ public class SMResolve extends SMCmds {
     this.nameSpace = nameSpace;
     this.usePredFun = false;
     ResolveVis resolveVis = new ResolveVis(this.nameSpace);
-    for (AlloyDecl arg : args) {
-      for (AlloyDecl d : arg.expand()) {
-        ResolveInfo dResult = resolveVis.visit(d.expr);
-        resolveVis.localPush(nameSpaceQname(nameSpace, d.getName()), dResult.arity);
-      }
-    }
+    resolveVis.pushArguments(args);
     return resolveVis.visit(e);
   }
 
@@ -114,12 +118,7 @@ public class SMResolve extends SMCmds {
     this.usePredFun = true;
 
     ResolveVis resolveVis = new ResolveVis(this.nameSpace);
-    for (AlloyDecl arg : args) {
-      for (AlloyDecl d : arg.expand()) {
-        ResolveInfo dResult = resolveVis.visit(d.expr);
-        resolveVis.localPush(nameSpaceQname(nameSpace, d.getName()), dResult.arity);
-      }
-    }
+    resolveVis.pushArguments(args);
     return resolveVis.visit(e);
     // don't need to take local vars off the stack b/c visitor ends here
   }
@@ -178,6 +177,14 @@ public class SMResolve extends SMCmds {
         }
       }
       return Optional.empty();
+    }
+
+    private void pushArguments(List<AlloyDecl> groups) {
+      for (AlloyDecl group : groups) {
+        ResolveInfo bound = visit(group.expr);
+        for (AlloyQnameExpr name : group.qnames)
+          localPush(nameSpaceQname(nameSpaceWithin, name.getName()), bound.arity);
+      }
     }
 
     // the following are used outside this arity checker for fun/pred paragraphs
@@ -316,6 +323,14 @@ public class SMResolve extends SMCmds {
       // throws an error
       noArgArities(leftResult, rightResult);
 
+      // Every arrow requires positive-arity operands, including arrows without annotations.
+      // Direct Qt wrappers are unsupported operands (SEQ needs separate semantic handling).
+      if (leftResult.arity.get() < 1
+          || rightResult.arity.get() < 1
+          || ArrowMultiplicity.unparenthesize(binExpr.left) instanceof AlloyQtExpr
+          || ArrowMultiplicity.unparenthesize(binExpr.right) instanceof AlloyQtExpr)
+        throw AlloyModelError.arrowOperandsRequired(binExpr.pos, binExpr.toString());
+
       Optional<AlloyQtEnum> mul1 = ((AlloyArrowExpr) binExpr).mul1;
       if (mul1.isEmpty()) {
         mul1 = Optional.of(AlloyQtEnum.SET);
@@ -343,25 +358,50 @@ public class SMResolve extends SMCmds {
     @Override
     public ResolveInfo visit(AlloyCmpExpr binExpr) {
       ResolveInfo leftResult = this.visit(binExpr.left);
+      if (binExpr.comp == AlloyCmpExpr.Comp.IN) return resolveSubset(binExpr, leftResult);
       ResolveInfo rightResult = this.visit(binExpr.right);
 
       // throws an error
       noArgArities(leftResult, rightResult);
       AlloyExpr resultExpr = binExpr.rebuild(leftResult.exp, rightResult.exp);
-      if (binExpr.comp.equals(AlloyCmpExpr.Comp.IN)) {
-        // subset
-        equalArities(leftResult, rightResult);
-        return new ResolveInfo(ONE_ARITY, resultExpr); // Boolean
-      } else {
-        // must be numbers
-        if (!leftResult.arity.equals(ONE_ARITY)) {
-          System.out.println("resolving in: " + binExpr.toString());
-          System.out.println("arity of left is: " + leftResult.arity.toString());
-          throw AlloyModelError.mustBeUnary(binExpr.left.pos, binExpr.left.toString());
-        } else if (!rightResult.arity.equals(ONE_ARITY))
-          throw AlloyModelError.mustBeUnary(binExpr.right.pos, binExpr.right.toString());
-        else return new ResolveInfo(ONE_ARITY, resultExpr); // Boolean
+      // must be numbers
+      if (!leftResult.arity.equals(ONE_ARITY)) {
+        System.out.println("resolving in: " + binExpr.toString());
+        System.out.println("arity of left is: " + leftResult.arity.toString());
+        throw AlloyModelError.mustBeUnary(binExpr.left.pos, binExpr.left.toString());
+      } else if (!rightResult.arity.equals(ONE_ARITY))
+        throw AlloyModelError.mustBeUnary(binExpr.right.pos, binExpr.right.toString());
+      else return new ResolveInfo(ONE_ARITY, resultExpr); // Boolean
+    }
+
+    private ResolveInfo resolveSubset(AlloyCmpExpr comparison, ResolveInfo left) {
+      // A single leading multiplicity wrapper (through parentheses) is a bound annotation here.
+      // Resolve the underlying relation, whose arity may be greater than one.
+      AlloyExpr bound = comparison.right;
+      AlloyQtExpr multiplicity = null;
+      while (true) {
+        if (bound instanceof AlloyParenExpr paren) {
+          bound = paren.sub;
+        } else if (bound instanceof AlloyQtExpr qt && AlloyQtEnum.MUL.contains(qt.qt)) {
+          if (multiplicity != null)
+            throw AlloyModelError.multipleSubsetMultiplicities(qt.pos, comparison.right.toString());
+          multiplicity = qt;
+          bound = qt.sub;
+        } else break;
       }
+      if (multiplicity == null) bound = comparison.right;
+      ResolveInfo right = this.visit(bound);
+      noArgArities(left, right);
+      equalArities(left, right);
+      AlloyCmpExpr membership =
+          new AlloyCmpExpr(comparison.pos, left.exp, false, comparison.comp, right.exp);
+      Set<String> enclosingNames = new HashSet<>();
+      if (ArrowMultiplicity.unparenthesize(right.exp) instanceof AlloyArrowExpr)
+        localArities.forEach(entry -> enclosingNames.add(entry.getKey().name));
+      AlloyExpr result = ArrowMultiplicity.lowerSubset(membership, multiplicity, enclosingNames);
+      // 'not in' negates subset membership and the cardinality condition together.
+      if (comparison.neg) result = new AlloyNegExpr(comparison.pos, result);
+      return new ResolveInfo(ONE_ARITY, result);
     }
 
     @Override
@@ -942,8 +982,14 @@ public class SMResolve extends SMCmds {
                       + ", which is greater than 1: "
                       + ds.toString()));
         }
-        // x,y: resolvedExpr
-        newDecls.add(((AlloyDecl) ds.rebuild(dResult.exp)));
+        // Make the binding multiplicity explicit and retain the annotated bound.
+        AlloyDecl resolvedDecl = ds.rebuild(dResult.exp);
+        if (ds.mul.isEmpty() && !isSeq(dResult.exp)) {
+          AlloyQtEnum defaultMul =
+              dResult.arity.equals(ONE_ARITY) ? AlloyQtEnum.ONE : AlloyQtEnum.SET;
+          resolvedDecl = ds.rebuild(defaultMul, dResult.exp);
+        }
+        newDecls.add(resolvedDecl);
         for (AlloyDecl d : ds.expand()) {
           localPush(nameSpaceQname(SMResolve.this.nameSpace, d.getName()), dResult.arity);
         }
@@ -1000,6 +1046,9 @@ public class SMResolve extends SMCmds {
 
         List<Qname> sigMatches = SMResolve.this.sigQnameMatches(qname, this.nameSpaceWithin);
         List<Qname> fieldMatches = SMResolve.this.fieldQnameMatches(qname, this.nameSpaceWithin);
+        if (sigParentOfField.isPresent() && !qname.isFullQname() && fieldMatches.size() > 1) {
+          fieldMatches = fieldsVisibleFrom(sigParentOfField.get(), fieldMatches);
+        }
         List<Qname> predFunMatches =
             SMResolve.this.predFunQnameMatches(qname, this.nameSpaceWithin);
 
@@ -1023,9 +1072,9 @@ public class SMResolve extends SMCmds {
           // for now I'm just saying the arity is 1
           return new ResolveInfo(Optional.of(1), chosen.toAlloyExpr(varExpr.pos, Kind.SIG));
 
-        } else if (SMResolve.this.isField(qname, this.nameSpaceWithin)) {
+        } else if (!fieldMatches.isEmpty()) {
           // KENG NOTE: I'm picking one for now
-          chosen = SMResolve.this.fieldQnameMatches(qname, this.nameSpaceWithin).get(0);
+          chosen = fieldMatches.getFirst();
 
           if (SMResolve.this.sigParentOfField.isPresent()) {
             // we are checking a bounding expression of a field
@@ -1052,7 +1101,6 @@ public class SMResolve extends SMCmds {
             // sigParent is absent meaning we are not checking a bounding
             // expression of a field
             // KENG NOTE: I'm picking one for now
-            chosen = SMResolve.this.fieldQnameMatches(qname, this.nameSpaceWithin).get(0);
             return new ResolveInfo(
                 SMResolve.this.fieldArity(chosen), chosen.toAlloyExpr(varExpr.pos, Kind.FIELD));
           }

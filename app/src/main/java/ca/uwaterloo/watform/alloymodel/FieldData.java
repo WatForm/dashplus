@@ -22,6 +22,12 @@ public class FieldData {
     this.expr = fieldExpr;
   }
 
+  protected FieldData(FieldData other) {
+    this.expr = other.expr;
+    this.arity = other.arity;
+    this.product = new ArrayList<>(other.product);
+  }
+
   @Override
   public String toString() {
     return expr

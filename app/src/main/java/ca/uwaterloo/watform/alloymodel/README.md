@@ -4,16 +4,15 @@
 
 * In Alloy, declarations are not required before use in Alloy, which creates two phases 1) init and 2) resolve.
 
-* During *init* of a syntactic class by an AlloyFile, the semantic model is populated.  Field bounding expressions and signature facts are desugared and included in the list of facts of the semantic model.
+* During *init* of a syntactic class by an AlloyFile, the semantic model is populated.  Field bounding expressions and signature facts are queued for desugaring during resolve.
 * API calls in the syntactic model classes can also populate the semantic model.
 
 * After the semantic model is fully populated, the user must call *resolve* to walk over everything in the semantic model to qualify all names, find typechecking and other errors.  
-* Nothing is added to the semantic model during resolve.
-* Resolve can be repeated and won't change anything already resolved.
+* Resolve adds one constraint per pending field or signature fact. It can be repeated after adding paragraphs, including imports.
+* `AlloyModel.copy()` gives the copy independent semantic tables and pending checks. Source paragraphs and existing expression trees can be shared.
 * All translators (TLA+, Portus) should use **only** the semantic model.
 
-* For sigs, adding a sig after resolve has to set children.
-* In all other cases, a resolve *flag* is used to indicate whether it has been resolved already or not.
+* Resolve rebuilds signature child links and preserves the bindings and arities of previously resolved fields.
 
 * API calls can only add to THIS_NAMESPACE
 
@@ -52,7 +51,7 @@
     - namespace includes sig, e.g., "this/A"
     - two fields in different sigs can have the same name
     - two fields in the same sig (and namespace) **cannot** have the same name
-    - a field can only depend on previous fields in the same sig
+    - a field bound can refer to previously resolved fields visible from its owner, including inherited fields
     - (*init*) already empty; does nothing
     - (*createField(name, namespace(includes parentSig, boundingExpr)*) set unresolved flag
     - (*lookup for resolve*) 
@@ -94,6 +93,7 @@
     - (*createAssert(namespace, name, expr)*)
     - (*createCmdDecl(namespace, cmdDecl)*)
     - (*access*) facts of cmd, scope info of cmd
+    - Named runs quantify over the original parameter groups, preserving `disj`. A named function run also checks its return bound and multiplicity. Explicit calls use positional arguments and evaluate the body.
     - (*resolve2*) on assert and cmds bodies 
     - **TODO** what info does Aditya need about a command?
     - **TODO** scope computer
@@ -126,7 +126,7 @@
     - desugaring field bounding expressions:
         `f: g -> A` in sig B with fields f and g 
         becomes all this:B this.f in this.g -> A
-        (may not depend on anything but sigs and fields in this sig)
+        The check applies to each owner. An omitted field multiplicity defaults to `one` for a unary bound and `set` for a wider bound.
         added to SMConstraints with src
     - desugared sig facts
         `this in g` becomes all this:B | this in this.g
@@ -174,7 +174,9 @@
     - other errors
     
 * For each expression **resolve** returns:
-    - a new expr with mul set and namespaces added to names (no other changes)
+    - a new expr with mul set and namespaces added to names
+    - subset comparisons lower unary and arrow multiplicities into ordinary formula checks
+    - quantified declarations retain their annotated bounds so `candidateRestriction` can derive the arrow checks for each binding
     - removes overloading of pred/fun in **same** namespace by renaming them everywhere on first encounter
     - for bounding expr of fields, it must know other fields in sig to treat
     'f' as 'a.f' wrt to arity/typechecking

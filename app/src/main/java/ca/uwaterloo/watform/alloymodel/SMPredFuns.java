@@ -12,6 +12,7 @@ import static ca.uwaterloo.watform.alloymodel.ResolveInfo.*;
 import static ca.uwaterloo.watform.utils.GeneralUtil.*;
 import static ca.uwaterloo.watform.utils.ImplementationError.nullField;
 
+import ca.uwaterloo.watform.alloyast.paragraph.AlloyFunPara.Mul;
 import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyDecl;
 import ca.uwaterloo.watform.alloyast.expr.unary.*;
@@ -30,7 +31,8 @@ public class SMPredFuns extends SMFields {
 
   protected SMPredFuns(SMPredFuns other) {
     super(other);
-    this.predFunTable = new LinkedHashMap<>(other.predFunTable);
+    other.predFunTable.forEach(
+        (name, definitions) -> this.predFunTable.put(name, mapBy(definitions, PredFunData::new)));
   }
 
   public void createPred(Pos p, Qname predName, List<AlloyDecl> argDeclList, AlloyExpr body) {
@@ -46,11 +48,16 @@ public class SMPredFuns extends SMFields {
 
   public void createFun(
       Pos p, Qname funName, List<AlloyDecl> argDeclList, AlloyExpr resultExpr, AlloyExpr body) {
+    createFun(p, funName, argDeclList, Mul.DEFAULTSET, resultExpr, body);
+  }
+
+  public void createFun(
+      Pos p, Qname funName, List<AlloyDecl> argDeclList, Mul mul, AlloyExpr resultExpr, AlloyExpr body) {
     if (this.createSM) {
-      reqNonNull(nullField(p, this), funName, argDeclList, resultExpr, body);
+      reqNonNull(nullField(p, this), funName, argDeclList, mul, resultExpr, body);
       this.predFunTable
           .computeIfAbsent(funName, k -> new ArrayList())
-          .add(FunData(p, argDeclList, resultExpr, body));
+          .add(FunData(p, argDeclList, mul, resultExpr, body));
       // System.out.println("at creation: " + funName.toString());
       // System.out.println(this.predFunTable.get(funName));
     }
@@ -126,7 +133,7 @@ public class SMPredFuns extends SMFields {
       // list of items for each qname
       // for now allow multiple to exist if they have different number of args:
       if (this.predFunTable.get(qname).size()
-          != new HashSet<>(mapBy(this.predFunTable.get(qname), x -> x.argInfoList.size())).size()) {
+          != new HashSet<>(mapBy(this.predFunTable.get(qname), PredFunData::argumentCount)).size()) {
         // System.out.println("overloading: " + qname.toString());
         // System.out.println(this.predFunTable.get(qname));
         // System.out.println(this.predFunTable.get(qname).size());
@@ -163,37 +170,18 @@ public class SMPredFuns extends SMFields {
       // determine the arites and set multiplicities
       // within args/returntype/body
 
-      // 1) resolve the args by themselves and record their arities
-      // these work with pointers
-      for (PredFunData.ArgInfo argInfo : predFunData.argInfoList) {
-        // have to check the whole decl
-        // because "a: seq X" is ("a", SEQ, "X")
-        // i.e. the mul of "SEQ" is in the decl not the expr
-        // of the decl
-        ResolveInfo argResolveInfo =
-            resolve1.apply(argInfo.decl, qname.nameSpace, Optional.empty(), emptyList());
-        if (argResolveInfo.arity.isPresent()) {
-          // put it back in the table
-          argInfo.decl = (AlloyDecl) argResolveInfo.exp;
-          argInfo.arity = argResolveInfo.arity;
-        } else {
-          throw AlloyModelError.unknownArity(argResolveInfo.exp.pos, argResolveInfo.exp.toString());
-        }
+      List<AlloyDecl> resolvedGroups = new ArrayList<>();
+      for (PredFunData.ArgInfo group : predFunData.argInfoList) {
+        ResolveInfo result =
+            resolve1.apply(group.decl, qname.nameSpace, Optional.empty(), resolvedGroups);
+        if (result.arity.isEmpty())
+          throw AlloyModelError.unknownArity(result.exp.pos, result.exp.toString());
+        group.decl = (AlloyDecl) result.exp;
+        group.arity = result.arity;
+        resolvedGroups.add(group.decl);
       }
-      // System.out.println(this.predFunTable.get(qname));
 
-      // 2) resolve the body of the pred/fun defn
-      // args should have arity now
-      // System.out.println(mapBy(predFunData.argInfoList, x -> x.decl));
-      // System.out.println(qname);
-      // System.out.println(predFunData.body);
-      // System.out.println("resolving: " + predFunData.toString());
-      ResolveInfo bodyResolveInfo =
-          resolve2.apply(
-              predFunData.body,
-              qname.nameSpace,
-              // push the resolved args into the local context
-              mapBy(predFunData.argInfoList, x -> x.decl));
+      ResolveInfo bodyResolveInfo = resolve2.apply(predFunData.body, qname.nameSpace, resolvedGroups);
       if (bodyResolveInfo.arity.isPresent()) {
         predFunData.body = bodyResolveInfo.exp;
       } else {
@@ -211,12 +199,11 @@ public class SMPredFuns extends SMFields {
                 resultInfo.get().expr,
                 qname.nameSpace,
                 Optional.empty(),
-                mapBy(predFunData.argInfoList, x -> x.decl));
+                resolvedGroups);
         // put it back in the table
         if (resultResolveInfo.arity.isPresent()) {
-          predFunData.resultInfo =
-              Optional.of(
-                  new PredFunData.ResultInfo(resultResolveInfo.exp, resultResolveInfo.arity));
+          resultInfo.get().expr = resultResolveInfo.exp;
+          resultInfo.get().arity = resultResolveInfo.arity;
           // 4a) check body arity matches return type arity
           if (bodyResolveInfo.arity.get() != resultResolveInfo.arity.get()) {
             System.out.println("body: " + predFunData.body.toString());
@@ -330,7 +317,9 @@ public class SMPredFuns extends SMFields {
       // in both qname and in what matches qname
       // there are two get(0)'s below
       Qname chosen = this.possibleMatches(qname).get(0);
-      return mapBy(this.predFunTable.get(chosen).get(0).argInfoList, a -> a.arity);
+      var groups = this.predFunTable.get(chosen).get(0).argInfoList;
+      return new ArrayList<>(
+          flatten(mapBy(groups, group -> Collections.nCopies(group.decl.qnames.size(), group.arity))));
     } else {
       // arity visitor determines if this is an error
       return emptyList();
@@ -406,7 +395,7 @@ public class SMPredFuns extends SMFields {
   public Integer numArgs(Qname predFunName) {
     exists(predFunName);
     // KENG: this chooses the first one
-    return this.predFunTable.get(predFunName).get(0).argInfoList.size();
+    return this.predFunTable.get(predFunName).get(0).argumentCount();
   }
 
   public AlloyExpr predFunBody(Qname qname) {
@@ -416,17 +405,28 @@ public class SMPredFuns extends SMFields {
     return this.predFunTable.get(chosen).get(0).body;
   }
 
+  /** One declaration per positional argument, in call order. */
   public List<AlloyDecl> predFunArgDecls(Qname qname) {
+    return new ArrayList<>(flatten(mapBy(predFunArgGroups(qname), AlloyDecl::expand)));
+  }
+
+  /** Original declaration groups for quantifying the arguments of a named run. */
+  public List<AlloyDecl> predFunArgGroups(Qname qname) {
     exists(qname);
     // KENG: this chooses the first one
     Qname chosen = this.possibleMatches(qname).get(0);
     return mapBy(this.predFunTable.get(chosen).get(0).argInfoList, a -> a.decl);
   }
 
+  /** The relation bound, with its arrow annotations and without a cardinality wrapper. */
   public AlloyExpr funResultExpr(Qname qname) {
+    return funResultInfo(qname).expr;
+  }
+
+  protected ResultInfo funResultInfo(Qname qname) {
     isFun(qname);
     // KENG: this chooses the first one
     Qname chosen = this.possibleMatches(qname).get(0);
-    return this.predFunTable.get(chosen).get(0).resultInfo.get().expr;
+    return this.predFunTable.get(chosen).get(0).resultInfo.orElseThrow();
   }
 }

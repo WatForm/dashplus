@@ -35,6 +35,7 @@ public class AMThisCmdParas extends AMThisAssertParas {
     super(other);
 
     this.cmds = new ArrayList<AlloyCmdPara>(other.cmds);
+    this.cmdNum = other.cmdNum;
   }
 
   private Integer addSMPara(AlloyCmdPara cmdPara, String nameSpace) {
