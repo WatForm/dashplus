@@ -66,6 +66,7 @@ public class SMConstraints extends SMPredFuns {
         }
       } else newConstraints.add(c);
     }
+    // Drain the queue only after every check resolves, so a retry adds each check once.
     this.constraints = newConstraints;
     pendingSignatureConstraints.clear();
   }

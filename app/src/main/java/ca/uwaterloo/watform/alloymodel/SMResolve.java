@@ -181,6 +181,7 @@ public class SMResolve extends SMCmds {
 
     private void pushArguments(List<AlloyDecl> groups) {
       for (AlloyDecl group : groups) {
+        // In x, y: E, resolve E before either name enters scope. Later groups can use both.
         ResolveInfo bound = visit(group.expr);
         for (AlloyQnameExpr name : group.qnames)
           localPush(nameSpaceQname(nameSpaceWithin, name.getName()), bound.arity);

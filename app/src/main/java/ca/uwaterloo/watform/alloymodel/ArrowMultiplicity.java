@@ -78,6 +78,7 @@ final class ArrowMultiplicity {
     if (bound instanceof AlloyArrowExpr arrow) {
       AlloyQtEnum images = arrow.mul2.orElse(AlloyQtEnum.SET);
       AlloyQtEnum preimages = arrow.mul1.orElse(AlloyQtEnum.SET);
+      // For r in A -> one B, each a in A must give exactly one tuple in r & (a -> B).
       if (images != AlloyQtEnum.SET)
         clauses.addAll(
             allTuples(
