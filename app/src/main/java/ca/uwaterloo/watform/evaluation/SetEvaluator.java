@@ -54,13 +54,13 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
   }
 
   public TupleSet visit(AlloyCphExpr comprehensionExpr) {
-    logger.enter("ComprehensionExpr " + comprehensionExpr);
+    logger.enter(() -> "ComprehensionExpr " + comprehensionExpr);
     validateFirstOrderDeclarations(comprehensionExpr.decls, "Comprehension");
     List<AtomTuple> tuples = new ArrayList<>();
     boolean determined =
         collectTuples(comprehensionExpr, 0, 0, List.of(), null, new ArrayList<>(), tuples);
     var result = determined ? TupleSet.of(tuples) : TupleSet.unspecified();
-    logger.exit("ComprehensionExpr " + result);
+    logger.exit(() -> "ComprehensionExpr " + result);
     return result;
   }
 
@@ -113,7 +113,7 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
   }
 
   public TupleSet visit(AlloyIteExpr iteExpr) {
-    logger.enter("IfThenElse: " + iteExpr);
+    logger.enter(() -> "IfThenElse: " + iteExpr);
     ThreeVal condition = iteExpr.cond.accept(formulaEvaluator);
     TupleSet result =
         switch (condition) {
@@ -121,19 +121,19 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
           case FALSE -> iteExpr.alt.accept(this);
           case UNKNOWN -> TupleSet.unspecified();
         };
-    logger.exit("IfThenElse = " + result);
+    logger.exit(() -> "IfThenElse = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyLetExpr letExpr) {
-    logger.enter("LetExpr " + letExpr);
+    logger.enter(() -> "LetExpr " + letExpr);
     evaluationTable.addStackFrame();
     try {
       for (var asn : letExpr.asns) {
         evaluationTable.addRelation(qnameOf(asn.qname), asn.expr.accept(this));
       }
       var result = letExpr.body.accept(this);
-      logger.exit("LetExpr " + result);
+      logger.exit(() -> "LetExpr " + result);
       return result;
     } finally {
       evaluationTable.popStackFrame();
@@ -146,15 +146,15 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
           "SetEvaluator", quantificationExpr.pos, quantificationExpr);
     }
 
-    logger.enter("SumQuantificationExpr " + quantificationExpr);
+    logger.enter(() -> "SumQuantificationExpr " + quantificationExpr);
     validateFirstOrderDeclarations(quantificationExpr.decls, "Sum quantification");
-    TupleSet result = sumQuantification(quantificationExpr, 0, 0, List.of(), null);
-    if (result.isUnspecified()) {
-      result =
-          evaluationTable.getOverflowScalar(
-              OverflowDirection.OVERFLOW_UNKNOWN, quantificationExpr.pos);
-    }
-    logger.exit("SumQuantificationExpr " + result);
+    var sum = sumQuantification(quantificationExpr, 0, 0, List.of(), null);
+    var result =
+        sum.isUnspecified()
+            ? evaluationTable.getOverflowScalar(
+                OverflowDirection.OVERFLOW_UNKNOWN, quantificationExpr.pos)
+            : sum;
+    logger.exit(() -> "SumQuantificationExpr " + result);
     return result;
   }
 
@@ -245,13 +245,13 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
   }
 
   public TupleSet visit(AlloyQnameExpr qName) {
-    logger.enter("QName: " + qName);
+    logger.enter(() -> "QName: " + qName);
     if (qName.vars.isEmpty()) {
       throw AlloyEvaluatorImplError.unresolvedQname(qName.pos, qName.toString());
     }
     if (qName.kind == Kind.PREDFUN) {
       var result = createPredFunCall(qName);
-      logger.exit("QName = " + result);
+      logger.exit(() -> "QName = " + result);
       return result;
     }
     Qname relation = qnameOf(qName);
@@ -259,36 +259,36 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
     if (result.isEmpty()) {
       throw AlloyEvaluatorImplError.relationNotInInstance(qName.pos, relation);
     }
-    logger.exit("QName = " + result.get());
+    logger.exit(() -> "QName = " + result.get());
     return result.get();
   }
 
   public TupleSet visit(AlloyNoneExpr expr) {
-    logger.enter("None");
-    logger.exit("None = {}");
+    logger.enter(() -> "None");
+    logger.exit(() -> "None = {}");
     return TupleSet.emptySet();
   }
 
   public TupleSet visit(AlloyStringExpr expr) {
-    logger.enter("String set");
+    logger.enter(() -> "String set");
     TupleSet result = evaluationTable.getStringSet();
-    logger.exit("String set = " + result);
+    logger.exit(() -> "String set = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyStrLiteralExpr expr) {
-    logger.enter("String literal: " + expr);
+    logger.enter(() -> "String literal: " + expr);
     TupleSet result = evaluationTable.getStringScalar(expr.getName());
-    logger.exit("String literal = " + result);
+    logger.exit(() -> "String literal = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyPredTotOrdExpr expr) {
-    logger.enter("Total order predicate");
+    logger.enter(() -> "Total order predicate");
     TupleSet result =
         TupleSet.predicateCall(
             Qname.unknownQname(expr.getName()), 3, this::processTotalOrderPredicate);
-    logger.exit("Total order predicate = " + result);
+    logger.exit(() -> "Total order predicate = " + result);
     return result;
   }
 
@@ -353,179 +353,180 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
   }
 
   public TupleSet visit(AlloyFunMinExpr expr) {
-    logger.enter("Minimum integer");
+    logger.enter(() -> "Minimum integer");
     TupleSet result = evaluationTable.getIntScalar(evaluationTable.minInt(), expr.pos);
-    logger.exit("Minimum integer = " + result);
+    logger.exit(() -> "Minimum integer = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyFunMaxExpr expr) {
-    logger.enter("Maximum integer");
+    logger.enter(() -> "Maximum integer");
     TupleSet result = evaluationTable.getIntScalar(evaluationTable.maxInt(), expr.pos);
-    logger.exit("Maximum integer = " + result);
+    logger.exit(() -> "Maximum integer = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyFunNextExpr expr) {
-    logger.enter("Integer successor relation");
+    logger.enter(() -> "Integer successor relation");
     TupleSet result = evaluationTable.getIntNext();
-    logger.exit("Integer successor relation = " + result);
+    logger.exit(() -> "Integer successor relation = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyIdenExpr expr) {
-    logger.enter("Iden");
+    logger.enter(() -> "Iden");
     var result = evaluationTable.getIden();
-    logger.exit("Iden = " + result);
+    logger.exit(() -> "Iden = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyUnivExpr expr) {
-    logger.enter("Univ");
+    logger.enter(() -> "Univ");
     var result = evaluationTable.getUniv();
-    logger.exit("Univ = " + result);
+    logger.exit(() -> "Univ = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyUnionExpr expr) {
-    logger.enter("Union: " + expr);
+    logger.enter(() -> "Union: " + expr);
     var result = TupleSet.union(expr.left.accept(this), expr.right.accept(this));
-    logger.exit("Union = " + result);
+    logger.exit(() -> "Union = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyIntersExpr expr) {
-    logger.enter("Intersect: " + expr);
+    logger.enter(() -> "Intersect: " + expr);
     var result = TupleSet.intersect(expr.left.accept(this), expr.right.accept(this));
-    logger.exit("Intersect = " + result);
+    logger.exit(() -> "Intersect = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyDiffExpr expr) {
-    logger.enter("Diff: " + expr);
+    logger.enter(() -> "Diff: " + expr);
     var result = TupleSet.diff(expr.left.accept(this), expr.right.accept(this));
-    logger.exit("Diff = " + result);
+    logger.exit(() -> "Diff = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyFunAddExpr expr) {
-    logger.enter("Integer addition: " + expr);
+    logger.enter(() -> "Integer addition: " + expr);
     TupleSet left = expr.left.accept(this);
     TupleSet right = expr.right.accept(this);
     var result =
         left.isUnspecified() || right.isUnspecified()
             ? TupleSet.unspecified()
             : processPlus(left.getScalar(), right.getScalar(), expr.pos);
-    logger.exit("Integer addition = " + result);
+    logger.exit(() -> "Integer addition = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyFunSubExpr expr) {
-    logger.enter("Integer subtraction: " + expr);
+    logger.enter(() -> "Integer subtraction: " + expr);
     TupleSet left = expr.left.accept(this);
     TupleSet right = expr.right.accept(this);
     var result =
         left.isUnspecified() || right.isUnspecified()
             ? TupleSet.unspecified()
             : processMinus(left.getScalar(), right.getScalar(), expr.pos);
-    logger.exit("Integer subtraction = " + result);
+    logger.exit(() -> "Integer subtraction = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyFunMulExpr expr) {
-    logger.enter("Integer multiplication: " + expr);
+    logger.enter(() -> "Integer multiplication: " + expr);
     TupleSet left = expr.left.accept(this);
     TupleSet right = expr.right.accept(this);
     var result =
         left.isUnspecified() || right.isUnspecified()
             ? TupleSet.unspecified()
             : processMul(left.getScalar(), right.getScalar(), expr.pos);
-    logger.exit("Integer multiplication = " + result);
+    logger.exit(() -> "Integer multiplication = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyFunDivExpr expr) {
-    logger.enter("Integer division: " + expr);
+    logger.enter(() -> "Integer division: " + expr);
     TupleSet left = expr.left.accept(this);
     TupleSet right = expr.right.accept(this);
     var result =
         left.isUnspecified() || right.isUnspecified()
             ? TupleSet.unspecified()
             : processDiv(left.getScalar(), right.getScalar(), expr.pos);
-    logger.exit("Integer division = " + result);
+    logger.exit(() -> "Integer division = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyFunRemExpr expr) {
-    logger.enter("Integer remainder: " + expr);
+    logger.enter(() -> "Integer remainder: " + expr);
     TupleSet left = expr.left.accept(this);
     TupleSet right = expr.right.accept(this);
     var result =
         left.isUnspecified() || right.isUnspecified()
             ? TupleSet.unspecified()
             : processRem(left.getScalar(), right.getScalar(), expr.pos);
-    logger.exit("Integer remainder = " + result);
+    logger.exit(() -> "Integer remainder = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyShLExpr expr) {
-    logger.enter("Integer left shift: " + expr);
+    logger.enter(() -> "Integer left shift: " + expr);
     TupleSet left = expr.left.accept(this);
     TupleSet right = expr.right.accept(this);
     var result =
         left.isUnspecified() || right.isUnspecified()
             ? TupleSet.unspecified()
             : processShiftLeft(left.getScalar(), right.getScalar(), expr.pos);
-    logger.exit("Integer left shift = " + result);
+    logger.exit(() -> "Integer left shift = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyShAExpr expr) {
-    logger.enter("Integer arithmetic right shift: " + expr);
+    logger.enter(() -> "Integer arithmetic right shift: " + expr);
     TupleSet left = expr.left.accept(this);
     TupleSet right = expr.right.accept(this);
     var result =
         left.isUnspecified() || right.isUnspecified()
             ? TupleSet.unspecified()
             : processArithmeticShiftRight(left.getScalar(), right.getScalar(), expr.pos);
-    logger.exit("Integer arithmetic right shift = " + result);
+    logger.exit(() -> "Integer arithmetic right shift = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyShRExpr expr) {
-    logger.enter("Integer logical right shift: " + expr);
+    logger.enter(() -> "Integer logical right shift: " + expr);
     TupleSet left = expr.left.accept(this);
     TupleSet right = expr.right.accept(this);
     var result =
         left.isUnspecified() || right.isUnspecified()
             ? TupleSet.unspecified()
             : processLogicalShiftRight(left.getScalar(), right.getScalar(), expr.pos);
-    logger.exit("Integer logical right shift = " + result);
+    logger.exit(() -> "Integer logical right shift = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyArrowExpr expr) {
-    logger.enter("ArrowProduct: " + expr);
+    logger.enter(() -> "ArrowProduct: " + expr);
     var result = TupleSet.crossProduct(expr.left.accept(this), expr.right.accept(this));
-    logger.exit("ArrowProduct = " + result);
+    logger.exit(() -> "ArrowProduct = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyDotExpr expr) {
-    logger.enter("Dot: " + expr);
+    logger.enter(() -> "Dot: " + expr);
     var result = TupleSet.join(expr.left.accept(this), expr.right.accept(this));
-    logger.exit("Dot = " + result);
+    logger.exit(() -> "Dot = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyBracketExpr bracketExpr) {
-    logger.enter("BoxJoin: " + bracketExpr);
+    logger.enter(() -> "BoxJoin: " + bracketExpr);
     TupleSet result = bracketExpr.expr.accept(this);
     for (var argument : bracketExpr.exprs) {
       result = TupleSet.join(argument.accept(this), result);
     }
-    logger.exit("BoxJoin = " + result);
-    return result;
+    var joined = result;
+    logger.exit(() -> "BoxJoin = " + joined);
+    return joined;
   }
 
   private TupleSet createPredFunCall(AlloyQnameExpr callableExpr) {
@@ -966,38 +967,38 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
   }
 
   public TupleSet visit(AlloyTransExpr expr) {
-    logger.enter("Transpose: " + expr);
+    logger.enter(() -> "Transpose: " + expr);
     var result = TupleSet.mapBy(expr.sub.accept(this), t -> AtomTuple.transpose(t));
-    logger.exit("Transpose = " + result);
+    logger.exit(() -> "Transpose = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyDomRestrExpr expr) {
-    logger.enter("DomainRestrict: " + expr);
+    logger.enter(() -> "DomainRestrict: " + expr);
     var domain = expr.left.accept(this);
     var relation = expr.right.accept(this);
     TupleSet result =
         domain.isConcrete() && domain.isEmpty()
             ? TupleSet.emptySet()
             : TupleSet.filterByThree(relation, t -> domain.contains(AtomTuple.tupleOfFirst(t)));
-    logger.exit("DomainRestrict = " + result);
+    logger.exit(() -> "DomainRestrict = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyRngRestrExpr expr) {
-    logger.enter("RangeRestrict: " + expr);
+    logger.enter(() -> "RangeRestrict: " + expr);
     var relation = expr.left.accept(this);
     var range = expr.right.accept(this);
     TupleSet result =
         range.isConcrete() && range.isEmpty()
             ? TupleSet.emptySet()
             : TupleSet.filterByThree(relation, t -> range.contains(AtomTuple.tupleOfLast(t)));
-    logger.exit("RangeRestrict = " + result);
+    logger.exit(() -> "RangeRestrict = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyRelOvrdExpr expr) {
-    logger.enter("RelOverride: " + expr);
+    logger.enter(() -> "RelOverride: " + expr);
     var left = expr.left.accept(this);
     var right = expr.right.accept(this);
 
@@ -1006,7 +1007,7 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
         TupleSet.union(
             TupleSet.filterByThree(left, t -> domRight.contains(AtomTuple.tupleOfFirst(t)).not()),
             right);
-    logger.exit("RelOverride = " + result);
+    logger.exit(() -> "RelOverride = " + result);
     return result;
   }
 
@@ -1028,45 +1029,45 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
   }
 
   public TupleSet visit(AlloyTransClosExpr expr) {
-    logger.enter("TransClosure: " + expr);
+    logger.enter(() -> "TransClosure: " + expr);
     TupleSet result = evalTransClosure(expr.sub.accept(this));
-    logger.exit("TransClosure = " + result);
+    logger.exit(() -> "TransClosure = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyReflTransClosExpr expr) {
-    logger.enter("TransClosure: " + expr);
-    TupleSet result = evalTransClosure(expr.sub.accept(this));
-    result = TupleSet.union(result, evaluationTable.getIden());
-    logger.exit("TransClosure = " + result);
+    logger.enter(() -> "TransClosure: " + expr);
+    var closure = evalTransClosure(expr.sub.accept(this));
+    var result = TupleSet.union(closure, evaluationTable.getIden());
+    logger.exit(() -> "TransClosure = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyNumExpr expr) {
-    logger.enter("NumExpr: " + expr);
+    logger.enter(() -> "NumExpr: " + expr);
     TupleSet result = evaluationTable.getIntScalar(expr.value, expr.pos);
-    logger.exit("NumExpr = " + result);
+    logger.exit(() -> "NumExpr = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyCardExpr expr) {
-    logger.enter("Cardinality: " + expr);
+    logger.enter(() -> "Cardinality: " + expr);
     TupleSet result = evaluationTable.getCardinality(expr.sub.accept(this), expr.pos);
-    logger.exit("Cardinality = " + result);
+    logger.exit(() -> "Cardinality = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyNumIntExpr expr) {
-    logger.enter("Integer cast: " + expr);
+    logger.enter(() -> "Integer cast: " + expr);
     TupleSet result = processIntegerAggregation(expr.sub.accept(this), expr.pos, "Integer cast");
-    logger.exit("Integer cast = " + result);
+    logger.exit(() -> "Integer cast = " + result);
     return result;
   }
 
   public TupleSet visit(AlloyNumSumExpr expr) {
-    logger.enter("Integer sum: " + expr);
+    logger.enter(() -> "Integer sum: " + expr);
     TupleSet result = processIntegerAggregation(expr.sub.accept(this), expr.pos, "Integer sum");
-    logger.exit("Integer sum = " + result);
+    logger.exit(() -> "Integer sum = " + result);
     return result;
   }
 
@@ -1084,9 +1085,9 @@ public class SetEvaluator implements AlloyExprVis<TupleSet> {
   }
 
   public TupleSet visit(AlloySigIntExpr expr) {
-    logger.enter("Int set: " + expr);
+    logger.enter(() -> "Int set: " + expr);
     var result = evaluationTable.getIntSet();
-    logger.exit("Int set = " + result);
+    logger.exit(() -> "Int set = " + result);
     return result;
   }
 }

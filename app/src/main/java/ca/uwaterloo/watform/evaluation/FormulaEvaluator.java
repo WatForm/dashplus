@@ -69,7 +69,7 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
   }
 
   public ThreeVal visit(AlloyIteExpr iteExpr) {
-    logger.enter("IfThenElse: " + iteExpr);
+    logger.enter(() -> "IfThenElse: " + iteExpr);
     ThreeVal condition = iteExpr.cond.accept(this);
     ThreeVal result =
         switch (condition) {
@@ -77,19 +77,19 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
           case FALSE -> iteExpr.alt.accept(this);
           case UNKNOWN -> UNKNOWN;
         };
-    logger.exit("IfThenElse = " + result);
+    logger.exit(() -> "IfThenElse = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyLetExpr letExpr) {
-    logger.enter("LetExpr " + letExpr);
+    logger.enter(() -> "LetExpr " + letExpr);
     evaluationTable.addStackFrame();
     try {
       for (var asn : letExpr.asns) {
         evaluationTable.addRelation(qnameOf(asn.qname), asn.expr.accept(setEvaluator));
       }
       var result = letExpr.body.accept(this);
-      logger.exit("LetExpr " + result);
+      logger.exit(() -> "LetExpr " + result);
       return result;
     } finally {
       evaluationTable.popStackFrame();
@@ -97,7 +97,7 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
   }
 
   public ThreeVal visit(AlloyQuantificationExpr quantificationExpr) {
-    logger.enter("QuantificationExpr " + quantificationExpr);
+    logger.enter(() -> "QuantificationExpr " + quantificationExpr);
     if (quantificationExpr.quant == Quant.SUM) {
       throw AlloyEvaluatorImplError.sumQuantifierInBooleanContext(quantificationExpr.pos);
     }
@@ -105,7 +105,7 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
     var accumulator = new QuantifierAccumulator(quantificationExpr.quant);
     countQuant(quantificationExpr, 0, false, accumulator);
     ThreeVal result = accumulator.result();
-    logger.exit("QuantificationExpr " + result);
+    logger.exit(() -> "QuantificationExpr " + result);
     return result;
   }
 
@@ -248,17 +248,19 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
   }
 
   public ThreeVal visit(AlloyBlock block) {
-    logger.enter("Block (" + block.exprs.size() + " exprs)");
+    logger.enter(() -> "Block (" + block.exprs.size() + " exprs)");
     var returnVal = TRUE;
     for (var expr : block.exprs) {
       returnVal = returnVal.and(expr.accept(this));
       if (returnVal.shortCircuitsAnd()) {
-        logger.exit("Expr evaluated to: " + returnVal);
-        return returnVal;
+        var result = returnVal;
+        logger.exit(() -> "Expr evaluated to: " + result);
+        return result;
       }
     }
-    logger.exit("Block = " + returnVal);
-    return returnVal;
+    var result = returnVal;
+    logger.exit(() -> "Block = " + result);
+    return result;
   }
 
   private ThreeVal isOne(TupleSet set) {
@@ -268,10 +270,10 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
   }
 
   public ThreeVal visit(AlloyQtExpr qtExpr) {
-    logger.enter("Multiplicity " + qtExpr.qt + ": " + qtExpr.sub);
+    logger.enter(() -> "Multiplicity " + qtExpr.qt + ": " + qtExpr.sub);
     var set = qtExpr.sub.accept(setEvaluator);
     if (set.isUnspecified()) {
-      logger.exit("Multiplicity " + qtExpr.qt + " = " + UNKNOWN);
+      logger.exit(() -> "Multiplicity " + qtExpr.qt + " = " + UNKNOWN);
       return UNKNOWN;
     }
     var result =
@@ -284,84 +286,84 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
               throw AlloyEvaluatorImplError.missingVisitCase(
                   "FormulaEvaluator", qtExpr.pos, "AlloyQtEnum multiplicity: " + qtExpr.qt);
         };
-    logger.exit("Multiplicity " + qtExpr.qt + " = " + result);
+    logger.exit(() -> "Multiplicity " + qtExpr.qt + " = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyEqualsExpr expr) {
-    logger.enter("EQ: " + expr);
+    logger.enter(() -> "EQ: " + expr);
     var result =
         TupleSet.threeEquals(expr.left.accept(setEvaluator), (expr.right.accept(setEvaluator)));
-    logger.exit("EQ = " + result);
+    logger.exit(() -> "EQ = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyNotEqualsExpr expr) {
-    logger.enter("NEQ: " + expr);
+    logger.enter(() -> "NEQ: " + expr);
     var result =
         TupleSet.threeEquals(expr.left.accept(setEvaluator), (expr.right.accept(setEvaluator)))
             .not();
-    logger.exit("NEQ = " + result);
+    logger.exit(() -> "NEQ = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyAndExpr expr) {
-    logger.enter("AND: " + expr);
+    logger.enter(() -> "AND: " + expr);
     var leftRes = expr.left.accept(this);
     if (leftRes.shortCircuitsAnd()) {
-      logger.exit("AND = " + shortCircuitAndResult() + " (short-circuit)");
+      logger.exit(() -> "AND = " + shortCircuitAndResult() + " (short-circuit)");
       return shortCircuitAndResult();
     }
     var result = leftRes.and(expr.right.accept(this));
-    logger.exit("AND = " + result);
+    logger.exit(() -> "AND = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyOrExpr expr) {
-    logger.enter("OR: " + expr);
+    logger.enter(() -> "OR: " + expr);
     var leftRes = expr.left.accept(this);
     if (leftRes.shortCircuitsOr()) {
-      logger.exit("OR = " + shortCircuitOrResult() + " (short-circuit)");
+      logger.exit(() -> "OR = " + shortCircuitOrResult() + " (short-circuit)");
       return shortCircuitOrResult();
     }
     var result = leftRes.or(expr.right.accept(this));
-    logger.exit("OR = " + result);
+    logger.exit(() -> "OR = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyImpliesExpr expr) {
-    logger.enter("IMPL: " + expr);
+    logger.enter(() -> "IMPL: " + expr);
     var leftRes = expr.left.accept(this);
     if (leftRes.shortCircuitImpl()) {
-      logger.exit("IMPL = " + shortCircuitImplResult() + " (short-circuit)");
+      logger.exit(() -> "IMPL = " + shortCircuitImplResult() + " (short-circuit)");
       return shortCircuitImplResult();
     }
     var result = leftRes.impl(expr.right.accept(this));
-    logger.exit("IMPL = " + result);
+    logger.exit(() -> "IMPL = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyIffExpr expr) {
-    logger.enter("IFF: " + expr);
+    logger.enter(() -> "IFF: " + expr);
     var leftResult = expr.left.accept(this);
     if (leftResult == UNKNOWN) {
-      logger.exit("IFF = " + UNKNOWN + " (short-circuit)");
+      logger.exit(() -> "IFF = " + UNKNOWN + " (short-circuit)");
       return UNKNOWN;
     }
     var result = leftResult.iff(expr.right.accept(this));
-    logger.exit("IFF = " + result);
+    logger.exit(() -> "IFF = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyNegExpr expr) {
-    logger.enter("NOT: " + expr);
+    logger.enter(() -> "NOT: " + expr);
     var result = expr.sub.accept(this).not();
-    logger.exit("NOT = " + result);
+    logger.exit(() -> "NOT = " + result);
     return result;
   }
 
   public ThreeVal visit(AlloyCmpExpr expr) {
-    logger.enter("CMP " + expr.comp + ": " + expr);
+    logger.enter(() -> "CMP " + expr.comp + ": " + expr);
     var left = expr.left.accept(setEvaluator);
     var right = expr.right.accept(setEvaluator);
     ThreeVal result;
@@ -387,8 +389,8 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
                         "FormulaEvaluator", expr.pos, "AlloyCmp comp: " + expr.comp);
               };
     }
-    if (expr.neg) result = result.not();
-    logger.exit("CMP " + expr.comp + " = " + result);
-    return result;
+    var comparison = expr.neg ? result.not() : result;
+    logger.exit(() -> "CMP " + expr.comp + " = " + comparison);
+    return comparison;
   }
 }

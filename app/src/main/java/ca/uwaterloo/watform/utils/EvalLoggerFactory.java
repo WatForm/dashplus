@@ -5,21 +5,22 @@ import java.util.Map;
 import java.util.logging.Level;
 
 public class EvalLoggerFactory {
-  private static final Map<String, EvalLogger> loggerTable = new HashMap<>();
+  private record LoggerKey(String fileName, boolean debug) {}
 
-  // Class not meant to be instantiated
+  private static final Map<LoggerKey, EvalLogger> loggerTable = new HashMap<>();
+
   private EvalLoggerFactory() {}
 
-  // Allocates one logger per fileName
+  // Share indentation between formula and set visitors using the same trace.
   public static EvalLogger make(String fileName, boolean debug) {
-    if (loggerTable.containsKey(fileName)) {
-      return loggerTable.get(fileName);
-    } else {
-      var logger =
-          new EvalLogger(
-              CustomLoggerFactory.make(fileName, debug, Level.ALL, new PlainFormatter()));
-      loggerTable.put(fileName, logger);
-      return logger;
-    }
+    return loggerTable.computeIfAbsent(
+        new LoggerKey(fileName, debug),
+        key ->
+            new EvalLogger(
+                CustomLoggerFactory.make(
+                    key.fileName(),
+                    key.debug(),
+                    key.debug() ? Level.ALL : Level.OFF,
+                    new PlainFormatter())));
   }
 }

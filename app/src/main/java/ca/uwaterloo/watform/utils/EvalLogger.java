@@ -1,5 +1,7 @@
 package ca.uwaterloo.watform.utils;
 
+import java.util.function.Supplier;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class EvalLogger {
@@ -10,17 +12,19 @@ public class EvalLogger {
     this.logger = logger;
   }
 
-  public void enter(String msg) {
-    log("--> " + msg);
+  public void enter(Supplier<String> message) {
+    if (!logger.isLoggable(Level.FINE)) return;
+    log("--> ", message);
     depth++;
   }
 
-  public void exit(String msg) {
+  public void exit(Supplier<String> message) {
+    if (!logger.isLoggable(Level.FINE)) return;
     depth--;
-    log("<-- " + msg);
+    log("<-- ", message);
   }
 
-  public void log(String msg) {
-    logger.fine("  ".repeat(depth) + msg);
+  private void log(String prefix, Supplier<String> message) {
+    logger.fine("  ".repeat(depth) + prefix + message.get());
   }
 }
