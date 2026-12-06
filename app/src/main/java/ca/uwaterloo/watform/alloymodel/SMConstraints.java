@@ -86,8 +86,9 @@ public class SMConstraints extends SMPredFuns {
     AlloyExpr bound = declaration.expr;
     if (declaration.mul.orElse(null) == AlloyQtEnum.EXACTLY) return AlloyEqual(name, bound);
     // The field relation includes the owner column. A binary field has a unary bound.
-    AlloyQtEnum mul = declaration.mul.orElseGet(
-        () -> fieldArity(field).orElseThrow() == 2 ? AlloyQtEnum.ONE : AlloyQtEnum.SET);
+    AlloyQtEnum mul =
+        declaration.mul.orElseGet(
+            () -> fieldArity(field).orElseThrow() == 2 ? AlloyQtEnum.ONE : AlloyQtEnum.SET);
     if (mul != AlloyQtEnum.SET) bound = new AlloyQtExpr(declaration.pos, mul, bound);
     return AlloyIn(name, bound);
   }

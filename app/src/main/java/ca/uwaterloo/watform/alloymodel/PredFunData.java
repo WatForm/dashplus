@@ -68,7 +68,8 @@ public class PredFunData {
     this.argInfoList =
         mapBy(other.argInfoList, argument -> new ArgInfo(argument.decl, argument.arity));
     this.resultInfo =
-        other.resultInfo.map(result -> new ResultInfo(result.declaredMultiplicity, result.expr, result.arity));
+        other.resultInfo.map(
+            result -> new ResultInfo(result.declaredMultiplicity, result.expr, result.arity));
     this.body = other.body;
     this.isResolved = other.isResolved;
   }

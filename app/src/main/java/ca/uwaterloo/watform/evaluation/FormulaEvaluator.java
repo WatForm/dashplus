@@ -179,8 +179,14 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
     } while (evaluationTable.get(qnameOf(candidate)).isPresent());
     var restriction = evaluationTable.candidateRestriction(declaration, candidate);
     selectBindings(
-        expr, declIndex, bindings, new ArrayList<>(), qnameOf(candidate), restriction,
-        assignmentContainsOverflow, accumulator);
+        expr,
+        declIndex,
+        bindings,
+        new ArrayList<>(),
+        qnameOf(candidate),
+        restriction,
+        assignmentContainsOverflow,
+        accumulator);
   }
 
   private void selectBindings(
@@ -223,8 +229,14 @@ public class FormulaEvaluator implements AlloyExprVis<ThreeVal> {
 
       picked.add(binding);
       selectBindings(
-          expr, declIndex, bindings, picked, candidate, restriction,
-          assignmentContainsOverflow || binding.containsOverflow(), accumulator);
+          expr,
+          declIndex,
+          bindings,
+          picked,
+          candidate,
+          restriction,
+          assignmentContainsOverflow || binding.containsOverflow(),
+          accumulator);
       picked.removeLast();
       if (accumulator.settled()) return;
     }

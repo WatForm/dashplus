@@ -199,3 +199,28 @@ model. [`SMResolve.ResolveVis`](../alloymodel/SMResolve.java) converts
 namespace `ord`. [`SMPredFuns.predFunQnameMatches`](../alloymodel/SMPredFuns.java)
 filters by that exact namespace without resolving `ord` relative to the
 module containing the call.
+
+## Signature multiplicities during instance evaluation
+
+**Status:** Open. Deferred for a later fix.
+
+The overflow-aware evaluator can accept an instance that violates a signature
+multiplicity. The explicit facts can hold even though the instance violates
+the declaration.
+
+**Reproducer.** Evaluate the following model against Alloy XML with two atoms
+in `A`. Generate the XML from a separate model with `sig A {}` and
+`run {} for exactly 2 A`.
+
+```alloy
+one sig A {}
+fact { #A = 2 }
+run {}
+```
+
+**Expected.** The evaluator returns `FALSE` because `one sig A` requires
+exactly one atom. Alloy 6.2.0 reports the target command as unsatisfiable.
+
+**Actual.** The overflow-aware evaluator reports `Satisfied: TRUE` on the
+two-atom XML. The explicit cardinality fact holds, and the signature
+multiplicity is omitted from the instance check.

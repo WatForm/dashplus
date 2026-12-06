@@ -72,9 +72,9 @@ public class SMResolve extends SMCmds {
   }
 
   /**
-   * Derive the arrow checks for a candidate drawn from this resolved declaration's domain.
-   * Binding cardinality is carried by decl.mul. Evaluate the result in the lexical environment
-   * of the bound with the candidate available. Compatible model copies can use the same tree.
+   * Derive the arrow checks for a candidate drawn from this resolved declaration's domain. Binding
+   * cardinality is carried by decl.mul. Evaluate the result in the lexical environment of the bound
+   * with the candidate available. Compatible model copies can use the same tree.
    */
   public Optional<AlloyExpr> candidateRestriction(AlloyDecl decl, AlloyExpr candidate) {
     return ArrowMultiplicity.restriction(candidate, decl.expr, Set.of());

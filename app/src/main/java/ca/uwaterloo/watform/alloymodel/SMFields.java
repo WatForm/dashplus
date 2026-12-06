@@ -50,8 +50,7 @@ public class SMFields extends SMImports {
 
   protected Map<String, Qname> inheritedFields(Qname sigQname) {
     Map<String, Qname> fields = new LinkedHashMap<>();
-    for (Qname field : fieldsVisibleFrom(sigQname, allFieldQnames()))
-      fields.put(field.name, field);
+    for (Qname field : fieldsVisibleFrom(sigQname, allFieldQnames())) fields.put(field.name, field);
     return fields;
   }
 
@@ -119,10 +118,7 @@ public class SMFields extends SMImports {
       // throws an error if it can't calculate it and set defaults
       ResolveInfo resolveInfo =
           resolve1.apply(
-              fieldExpr,
-              fieldQname.nameSpace,
-              Optional.of(fieldQname.sigParent),
-              emptyList());
+              fieldExpr, fieldQname.nameSpace, Optional.of(fieldQname.sigParent), emptyList());
       if (!resolveInfo.arity.isPresent()) {
         throw AlloyModelError.unknownArity(fieldExpr.pos, fieldExpr.toString());
       } else {

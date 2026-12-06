@@ -12,10 +12,10 @@ import ca.uwaterloo.watform.alloyast.AlloyStrings;
 import ca.uwaterloo.watform.alloyast.AssumptionError;
 import ca.uwaterloo.watform.alloyast.expr.AlloyExpr;
 import ca.uwaterloo.watform.alloyast.expr.binary.AlloyCmpExpr;
-import ca.uwaterloo.watform.alloyast.expr.unary.AlloyQtExpr;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyBlock;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyBracketExpr;
 import ca.uwaterloo.watform.alloyast.expr.misc.AlloyDecl;
+import ca.uwaterloo.watform.alloyast.expr.unary.AlloyQtExpr;
 import ca.uwaterloo.watform.alloyast.paragraph.command.AlloyCmdPara;
 import ca.uwaterloo.watform.utils.*;
 import java.util.*;
@@ -256,10 +256,12 @@ public class SMCmds extends SMConstraints {
         // A set return bound permits an empty result.
         var result = funResultInfo(predFunQname);
         var membership =
-            new AlloyCmpExpr(result.expr.pos, predFunCall, false, AlloyCmpExpr.Comp.IN, result.expr);
+            new AlloyCmpExpr(
+                result.expr.pos, predFunCall, false, AlloyCmpExpr.Comp.IN, result.expr);
         var multiplicity =
             new AlloyQtExpr(result.expr.pos, result.effectiveMultiplicity(), result.expr);
-        AlloyExpr resultConstraint = ArrowMultiplicity.lowerSubset(membership, multiplicity, Set.of());
+        AlloyExpr resultConstraint =
+            ArrowMultiplicity.lowerSubset(membership, multiplicity, Set.of());
         if (argDecls.isEmpty()) return resultConstraint;
         else return AlloySomeVars(argDecls, resultConstraint);
       }
