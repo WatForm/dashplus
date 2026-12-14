@@ -58,9 +58,10 @@ public class AMThisSigParas extends AMThisEnumParas {
       String sigName = sigPara.getName();
       Qname sigQname = nameSpaceQname(nameSpace, sigName);
       // System.out.println("creating sig: " + sigQname.toString());
-      this.createSig(sigPara.pos, sigQname, sigParaSigData(sigPara, nameSpace));
-      if (sigPara.quals.contains(AlloySigPara.Qual.ONE))
-        this.createNonOrderedSigWithExactScopeValue(sigQname, 1);
+      SigData data = sigParaSigData(sigPara, nameSpace);
+      this.createSig(sigPara.pos, sigQname, data);
+      this.createSigMultiplicityConstraint(sigQname, data);
+      if (data.isOneSig) this.createNonOrderedSigWithExactScopeValue(sigQname, 1);
 
       for (AlloyDecl field : sigPara.fields) {
         AlloyExpr fieldExpr = field.expr;

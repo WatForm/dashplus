@@ -68,6 +68,18 @@ public class SMConstraints extends SMPredFuns {
     this.constraints = newConstraints;
   }
 
+  // Multiplicity applies to the whole signature, even when there are no owners to quantify over.
+  protected void createSigMultiplicityConstraint(Qname sig, SigData data) {
+    if (!createSM) return;
+    AlloyQtEnum mul;
+    if (data.isOneSig) mul = AlloyQtEnum.ONE;
+    else if (data.isLoneSig) mul = AlloyQtEnum.LONE;
+    else if (data.isSomeSig) mul = AlloyQtEnum.SOME;
+    else return;
+    createConstraint(
+        sig.nameSpace, new AlloyQtExpr(data.pos, mul, sig.toAlloyExpr(data.pos, Kind.SIG)));
+  }
+
   protected void deferSignatureConstraint(Qname sig, AlloyExpr expr) {
     if (this.createSM) pendingSignatureConstraints.add(new SignatureConstraint(sig, expr));
   }
