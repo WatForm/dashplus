@@ -200,27 +200,43 @@ namespace `ord`. [`SMPredFuns.predFunQnameMatches`](../alloymodel/SMPredFuns.jav
 filters by that exact namespace without resolving `ord` relative to the
 module containing the call.
 
-## Signature multiplicities during instance evaluation
+## Signature hierarchy constraints during instance evaluation
 
-**Status:** Open. Deferred for a later fix.
+**Open.** The semantic model now checks `one`, `lone`, and `some`, including
+the implicit `one` on each enum value. It still lacks explicit constraints
+for parent membership, disjointness of sibling extensions, and coverage of
+abstract signatures that have extensions.
 
-The overflow-aware evaluator can accept an instance that violates a signature
-multiplicity. The explicit facts can hold even though the instance violates
-the declaration.
-
-**Reproducer.** Evaluate the following model against Alloy XML with two atoms
-in `A`. Generate the XML from a separate model with `sig A {}` and
-`run {} for exactly 2 A`.
+For example, evaluate this model against XML where each value has one
+distinct atom and `Color` has an extra direct atom.
 
 ```alloy
-one sig A {}
-fact { #A = 2 }
-run {}
+enum Color { Red, Green, Blue }
 ```
 
-**Expected.** The evaluator returns `FALSE` because `one sig A` requires
-exactly one atom. Alloy 6.2.0 reports the target command as unsatisfiable.
+[Instance.getAllSigValues](../alloyinterface/Instance.java) collects atoms
+from the XML extension hierarchy. All three singleton checks can pass even
+though `Color = Red + Green + Blue` is false.
 
-**Actual.** The overflow-aware evaluator reports `Satisfied: TRUE` on the
-two-atom XML. The explicit cardinality fact holds, and the signature
-multiplicity is omitted from the instance check.
+Add general hierarchy constraints to the semantic model so enums and
+ordinary signatures share the checks. Test that the evaluator rejects the
+extra atom, overlapping sibling extensions, and a subset atom outside its
+declared parent union. Overlapping `in` subsets should remain valid.
+
+## Implicit enum ordering
+
+**Open.** [AMThisEnumParas](../alloymodel/AMThisEnumParas.java) records
+the enum parent's exact scope and marks it as ordered in
+[SMCmds](../alloymodel/SMCmds.java). Enum registration does not introduce
+the implicit ordering functions or constrain the order of the values.
+
+```alloy
+enum Color { Red, Green, Blue }
+fact { first = Red and next[Red] = Green and next[Green] = Blue and last = Blue }
+```
+
+Implement [Alloy's implicit enum ordering](https://alloy.readthedocs.io/en/latest/language/signatures.html#enums)
+using the existing ordering support. A total order alone permits permutations.
+Verify that the example resolves and evaluates to `TRUE` on an Analyzer
+instance, that a different order is rejected, and that unqualified `first`
+is ambiguous when two enums are in scope.

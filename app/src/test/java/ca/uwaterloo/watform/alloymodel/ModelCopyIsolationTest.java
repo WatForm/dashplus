@@ -61,8 +61,8 @@ class ModelCopyIsolationTest {
             new HashSet<>(List.of(thisQname("C"), thisQname("E"))),
             new HashSet<>(copy.inChildren(thisQname("A"))));
         assertFalse(original.allSigs().contains("this/D"));
-        assertEquals(1, original.allConstraints().size());
-        assertEquals(2, copy.allConstraints().size());
+        assertEquals(3, original.allConstraints().size());
+        assertEquals(5, copy.allConstraints().size());
         assertTrue(copy.isAbstractSig(thisQname("A")));
         assertTrue(copy.isOneSig(thisQname("B")));
         assertTrue(copy.isLoneSig(thisQname("C")));

@@ -59,7 +59,9 @@ public class AMThisEnumParas extends SMResolve {
 
     for (AlloyQnameExpr enumValue : enumPara.qnames) {
       Qname valQname = nameSpaceQname(nameSpace, enumValue.getName());
-      this.createSig(enumPara.pos, valQname, SigData.oneSigData(enumPara.pos, parentQname));
+      SigData data = SigData.oneSigData(enumPara.pos, parentQname);
+      this.createSig(enumPara.pos, valQname, data);
+      this.createSigMultiplicityConstraint(valQname, data);
       this.createNonOrderedSigWithExactScopeValue(valQname, 1);
     }
     this.createOrderedSigWithExactScopeValue(parentQname, enumPara.qnames.size());
